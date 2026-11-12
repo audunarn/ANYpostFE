@@ -42,6 +42,82 @@ def test_legacy_samples_exact_associations(tmp_path):
         np.testing.assert_array_equal(reader.read_field("1","stress","eq"),values[1].ravel())
         np.testing.assert_array_equal(reader.associations("stress","eq"),[[11,0],[11,1],[12,0],[12,1],[13,0],[13,1]])
 
+
+@pytest.mark.parametrize("with_components", [False, True])
+def test_contiguous_sample_slabs_preserve_component_order_and_missing_values(
+        tmp_path, monkeypatch, with_components):
+    from anypost import legacy
+
+    path = tmp_path / "samples.h5"
+    legacy_fixture(path)
+    shape = (2, 11, 5, 3)
+    raw = np.arange(np.prod(shape), dtype=float).reshape(shape)
+    raw[1, 3, 1, 2] = np.nan
+    component = "y" if with_components else "eq"
+    with h5py.File(path, "r+") as archive:
+        field = archive["fields/stress"]
+        del field["values"]
+        values = np.stack([raw + 11, raw], axis=-1) if with_components else raw
+        field.create_dataset("values", data=values)
+        field.attrs["components"] = json.dumps(["x", "y"] if with_components else ["eq"])
+        field.attrs["provenance"] = json.dumps({} if with_components else {"scalar_sample_axes": [2, 3]})
+
+    reads = []
+    original = h5py.Dataset.__getitem__
+    def counted(ds, selector):
+        value = original(ds, selector)
+        if ds.name == "/fields/stress/values":
+            reads.append((selector, np.size(value)))
+        return value
+
+    flat = raw[1].ravel()
+    with open_results(path) as reader:
+        monkeypatch.setattr(h5py.Dataset, "__getitem__", counted)
+        np.testing.assert_array_equal(reader.read_stored_field("1", "stress", component), flat)
+        assert len(reads) == 1
+        selector, size = reads[0]
+        assert selector[0] == 1 and size == flat.size
+        if with_components:
+            assert selector[-1] == 1
+        reads.clear()
+        monkeypatch.setattr(legacy, "CHUNK_BYTES", 8 * 8)
+        selection = slice(2, 147)
+        np.testing.assert_array_equal(reader.read_field("1", "stress", component, selection), flat[selection])
+        assert 1 < len(reads) < len(flat[selection])
+        assert max(size for _, size in reads) <= 8
+        arbitrary = [9, 3, 9, 0, 50]
+        np.testing.assert_array_equal(reader.read_stored_field("1", "stress", component, arbitrary), flat[arbitrary])
+
+
+def test_contiguous_sample_read_respects_cancellation_and_working_set(tmp_path, monkeypatch):
+    from concurrent.futures import CancelledError
+    from threading import Event
+    from anypost import WorkingSetError, legacy
+
+    path = tmp_path / "samples.h5"
+    raw = legacy_fixture(path, samples=True)
+    cancelled = Event()
+    reads = []
+    original = h5py.Dataset.__getitem__
+    def cancel_after_read(ds, selector):
+        value = original(ds, selector)
+        if ds.name == "/fields/stress/values":
+            reads.append(selector)
+            cancelled.set()
+        return value
+
+    with open_results(path, working_bytes=64) as small, open_results(path) as reader:
+        monkeypatch.setattr(h5py.Dataset, "__getitem__", cancel_after_read)
+        with pytest.raises(WorkingSetError):
+            small.read_stored_field("0", "stress", "eq")
+        assert not reads
+        monkeypatch.setattr(legacy, "CHUNK_BYTES", 2 * 8)
+        with pytest.raises(CancelledError):
+            reader.read_stored_field("0", "stress", "eq", cancel_event=cancelled)
+        assert len(reads) == 1
+        np.testing.assert_array_equal(reader.read_stored_field("0", "stress", "eq"), raw[0].ravel())
+
+
 def test_legacy_partial_and_missing_ids(tmp_path):
     path=tmp_path/"partial.h5";legacy_fixture(path,partial=True)
     with open_results(path) as reader:

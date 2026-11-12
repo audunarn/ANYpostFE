@@ -1,8 +1,9 @@
 """Read-only ANYfem v1 sidecars, with explicit frame and sample semantics."""
 import json
 from copy import deepcopy
+from math import prod
 import numpy as np
-from .archive import ResultsReader, _text, _freeze, _io_boundary, _cancellable
+from .archive import CHUNK_BYTES, ResultsReader, _text, _freeze, _io_boundary, _cancellable
 from .errors import ValidationError, UnavailableFieldError, UnknownCaseError, FailedCaseError
 
 class LegacyResultsReader(ResultsReader):
@@ -158,6 +159,32 @@ class LegacyResultsReader(ResultsReader):
     def _cost(self,key):
         _,_,component_axis,shape,_=self._legacy_fields[key]
         return 64+8*(len(shape)+1)
+
+    def _read_contiguous_samples(self, dataset, frame, shape, component_index, start, result):
+        """Fill a flat C-order range from bounded rectangular slices of one component."""
+        strides = [prod(shape[axis + 1:]) for axis in range(len(shape))]
+        sample_bytes = max(dataset.dtype.itemsize, result.itemsize)
+        chunk_samples = max(1, min(CHUNK_BYTES, self.working_bytes) // sample_bytes)
+        copied = 0
+        while copied < result.size:
+            self._check_cancel()
+            index = start + copied
+            coords = np.unravel_index(index, shape)
+            available = min(result.size - copied, chunk_samples)
+            # Read whole trailing dimensions when they fit and the range starts
+            # at their origin. The last axis also admits partial rows.
+            axis = next(i for i, stride in enumerate(strides)
+                        if stride <= available and index % stride == 0)
+            stride = strides[axis]
+            count = min(shape[axis] - coords[axis], available // stride)
+            span = slice(coords[axis], coords[axis] + count)
+            selector = ((frame,) + coords[:axis] + (span,)
+                        + (slice(None),) * (len(shape) - axis - 1) + component_index)
+            size = count * stride
+            result[copied:copied + size] = dataset[selector].reshape(-1)
+            copied += size
+        self._check_cancel()
+
     @_io_boundary
     def _block(self,case_index,key,indices,memo=None):
         self._check_cancel()
@@ -167,14 +194,15 @@ class LegacyResultsReader(ResultsReader):
         case_index=self._legacy_frame_maps[key][case_index]
         ds=self._handle[f"fields/{source}/values"]
         result=np.empty(len(indices),dtype=np.float64)
-        # HDF5 point reads preserve arbitrary spatial sample order without
-        # materializing all components or a complete frame.
         if ds.ndim==1:
             for j,index in enumerate(indices):
                 self._check_cancel(); result[j]=ds[case_index] if shape==() else ds[int(index)]
         elif len(shape)==1 and isinstance(indices,range) and indices.step==1:
             sl=slice(indices.start,indices.stop)
             result[:]=ds[case_index,sl,component] if component_axis else ds[case_index,sl]
+        elif len(shape) > 1 and isinstance(indices, range) and indices.step == 1:
+            self._read_contiguous_samples(ds, case_index, shape, (component,) if component_axis else (),
+                                          indices.start, result)
         else:
             for j,index in enumerate(indices):
                 self._check_cancel()
