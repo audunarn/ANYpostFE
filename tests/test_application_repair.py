@@ -5,7 +5,7 @@ from time import monotonic
 import numpy as np
 import pytest
 from any3dview import MeshHandle
-from anypost.presentation import RetainedResultView, PresentationError
+from anypostfe.presentation import RetainedResultView, PresentationError
 from test_presentation import Reader, Viewer, drain
 
 

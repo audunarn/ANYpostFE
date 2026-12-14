@@ -2,7 +2,7 @@ import json
 import h5py
 import numpy as np
 import pytest
-from anypost import write_results,open_results,ValidationError,WorkingSetError
+from anypostfe import write_results,open_results,ValidationError,WorkingSetError
 import anyfesolver_results as runtime
 from anyfesolver_results.formulas import SHELL_LINEAR_COMPONENTS
 
@@ -167,7 +167,7 @@ def test_prepared_runtime_incomplete_or_bad_accounting_refused(tmp_path,monkeypa
     from types import SimpleNamespace
     import sys
     c=shell_capsule(20);path=write_results(tmp_path/"bad-prepared.h5",c)
-    from anypost import RuntimeDependencyError
+    from anypostfe import RuntimeDependencyError
     declared=dict(RUNTIME_ID=runtime.RUNTIME_ID,SUPPORTED_RUNTIME_IDS=runtime.SUPPORTED_RUNTIME_IDS,SUPPORTED_COMBINATIONS=runtime.SUPPORTED_COMBINATIONS)
     for fake,error,message in (
         (SimpleNamespace(**declared,prepare_response=lambda *a,**kw:None),RuntimeDependencyError,'incomplete prepared response ABI'),

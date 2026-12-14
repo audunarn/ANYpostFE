@@ -2,7 +2,7 @@
 import threading
 import numpy as np
 import pytest
-from anypost import principal_axes, ValidationError, WorkingSetError, RequestCancelled, RuntimeDependencyError
+from anypostfe import principal_axes, ValidationError, WorkingSetError, RequestCancelled, RuntimeDependencyError
 
 
 def test_facade_preserves_canonical_values_and_typed_failures():

@@ -5,8 +5,8 @@ import json
 import h5py
 import numpy as np
 import pytest
-from anypost import write_results,open_results,ArchiveSink,RequestCancelled,ValidationError,WorkingSetError
-from anypost import storage_prediction as prediction
+from anypostfe import write_results,open_results,ArchiveSink,RequestCancelled,ValidationError,WorkingSetError
+from anypostfe import storage_prediction as prediction
 from test_storage_prediction import capsule,assert_bits
 
 @pytest.mark.parametrize('stream',[False,True])

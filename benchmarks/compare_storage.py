@@ -3,7 +3,7 @@ import argparse,json,time
 from pathlib import Path
 import numpy as np
 from benchmark_switching import fixture
-from anypost import write_results,open_results,ArchiveSink
+from anypostfe import write_results,open_results,ArchiveSink
 
 parser=argparse.ArgumentParser()
 parser.add_argument("--source",type=Path,required=True)

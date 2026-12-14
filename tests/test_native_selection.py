@@ -2,7 +2,7 @@ import h5py
 import numpy as np
 import pytest
 from types import SimpleNamespace
-from anypost import open_results,write_results
+from anypostfe import open_results,write_results
 import anyfesolver_results as runtime
 from test_derived_caching import shell_capsule,reference
 

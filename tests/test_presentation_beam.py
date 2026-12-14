@@ -1,7 +1,7 @@
 from queue import Queue
 from threading import Event
 import numpy as np
-from anypost.presentation import RetainedResultView
+from anypostfe.presentation import RetainedResultView
 from test_presentation import Reader,Viewer,drain
 
 

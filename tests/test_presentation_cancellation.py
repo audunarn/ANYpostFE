@@ -1,6 +1,6 @@
 from queue import Queue
 from threading import Event
-from anypost import RetainedResultView
+from anypostfe import RetainedResultView
 from test_presentation import Reader,Viewer,drain
 
 

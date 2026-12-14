@@ -3,8 +3,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 import pytest
-from anypost import ArchiveSink,write_results,open_results,ValidationError,WorkingSetError,ClosedReaderError,FailedCaseError
-from anypost.shared_metadata import GROUP,FIELD
+from anypostfe import ArchiveSink,write_results,open_results,ValidationError,WorkingSetError,ClosedReaderError,FailedCaseError
+from anypostfe.shared_metadata import GROUP,FIELD
 
 
 def ids():return [0,-7,2**100,0]+list(range(256))

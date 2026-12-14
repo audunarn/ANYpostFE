@@ -3,8 +3,8 @@ from queue import Queue
 import h5py
 import numpy as np
 import pytest
-from anypost import write_results,open_results,ArchiveSink,ValidationError,FailedCaseError,WorkingSetError
-from anypost.stored_codec import predictor_bits,STORED_CODEC,NATIVE_STORED_CODEC,CANONICAL_NAN,ENCODE_WORK_BYTES
+from anypostfe import write_results,open_results,ArchiveSink,ValidationError,FailedCaseError,WorkingSetError
+from anypostfe.stored_codec import predictor_bits,STORED_CODEC,NATIVE_STORED_CODEC,CANONICAL_NAN,ENCODE_WORK_BYTES
 
 
 def capsule(n=70,native=True,extreme=False):
@@ -34,7 +34,7 @@ def test_bitwise_roundtrip_all_active_orders_and_source_signed_zero(tmp_path,com
         ds=h["components/0/values"];assert ds.dtype==np.dtype("uint64" if encoding=="auto" else "float64")
         assert ds.attrs.get("codec")== (NATIVE_STORED_CODEC if native and encoding=="auto" else STORED_CODEC if encoding=="auto" else None)
         if encoding=="auto":assert ds.chunks[0]==1 and np.prod(ds.chunks)*8<=256*1024 and ds.fletcher32 and ds.shuffle
-    import anypost.archive as archive
+    import anypostfe.archive as archive
     monkeypatch.setattr(archive.importlib,"import_module",lambda name: (_ for _ in ()).throw(AssertionError("stored codec imported engineering runtime")))
     with open_results(path,cache_bytes=512,working_bytes=8192) as reader:
         assert reader.components()[0]["availability"]==c["descriptors"][0]["availability"]
@@ -151,7 +151,7 @@ def test_work_cap_eviction_and_cancelled_completion_release(tmp_path):
     with open_results(path,cache_bytes=0,working_bytes=512) as reader:
         with pytest.raises(WorkingSetError):reader.read_field("c0","stress","x",selected)
         assert reader.diagnostics["reads"]==0
-    from anypost.async_loader import LatestRequestLoader
+    from anypostfe.async_loader import LatestRequestLoader
     from threading import Event
     queue=Queue();published=[];loaded=Event();refs=[]
     with open_results(path,cache_bytes=0) as reader:
@@ -164,7 +164,7 @@ def test_work_cap_eviction_and_cancelled_completion_release(tmp_path):
 
 
 def test_writer_failure_preserves_previous_archive_and_options(tmp_path,monkeypatch):
-    import anypost.archive as archive
+    import anypostfe.archive as archive
     path=tmp_path/"old.h5";path.write_bytes(b"previous result")
     def fail(*args,**kwargs):raise RuntimeError("interrupted mask encoding")
     monkeypatch.setattr(archive,"write_corrections",fail)

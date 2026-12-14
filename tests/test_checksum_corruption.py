@@ -3,7 +3,7 @@ import json
 import h5py
 import numpy as np
 import pytest
-from anypost import write_results,open_results,ValidationError,ClosedReaderError
+from anypostfe import write_results,open_results,ValidationError,ClosedReaderError
 from test_archive import capsule
 from test_legacy import legacy_fixture
 

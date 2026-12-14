@@ -59,9 +59,9 @@ def summary(records):
 
 def package_identities():
     """Record exact loaded source as well as distribution metadata."""
-    import anypost, anyfesolver_results, anyfem, any3dview
+    import anypostfe, anyfesolver_results, anyfem, any3dview
     result = {}
-    for name, module in (("ANYpost", anypost), ("ANYfeSolver-results", anyfesolver_results),
+    for name, module in (("ANYpostFE", anypostfe), ("ANYfeSolver-results", anyfesolver_results),
                          ("ANYfem", anyfem), ("ANY3dView", any3dview)):
         try: distribution_version = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError: distribution_version = None
@@ -82,11 +82,11 @@ def main():
     parser.add_argument("--samples-per-element",type=int,choices=(1,4,7),default=1)
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=False)
-    from anypost import write_results
+    from anypostfe import write_results
     started=time.perf_counter()
     capsule=fixture(args.derived,args.samples_per_element)
     generation_seconds=time.perf_counter()-started
-    archive=args.output/"100k-10k-20patterns.anypost.h5"
+    archive=args.output/"100k-10k-20patterns.anypostfe.h5"
     started=time.perf_counter()
     write_results(archive,capsule)
     export_seconds=time.perf_counter()-started
@@ -99,11 +99,11 @@ def main():
     from threadpoolctl import threadpool_info
     from concurrent.futures import ThreadPoolExecutor
     started=time.perf_counter()
-    with ThreadPoolExecutor(max_workers=1,thread_name_prefix="anypost-open") as executor:
+    with ThreadPoolExecutor(max_workers=1,thread_name_prefix="anypostfe-open") as executor:
         prepared=executor.submit(ArchiveSession.prepare,archive).result()
     prefetch_seconds=time.perf_counter()-started
     root=tk.Tk()
-    root.title("ANYpost — 100,000-element verification")
+    root.title("ANYpostFE — 100,000-element verification")
     root.geometry("900x700")
     viewer=Any3DView(root,width=900,height=700)
     viewer.pack(fill="both",expand=True)

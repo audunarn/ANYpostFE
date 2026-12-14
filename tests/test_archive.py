@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from anypost import write_results, open_results
+from anypostfe import write_results, open_results
 
 @pytest.fixture
 def capsule():
@@ -17,7 +17,10 @@ def capsule():
                 stored={"sx":{"case_indices":np.array([0,1,2]),"values":np.array([[1.,2.,3.,4.,5.],[1.,1.,4.,2.,7.],[99.,99.,99.,99.,99.]])}})
 
 def test_roundtrip(tmp_path,capsule):
+    import h5py
     path=write_results(tmp_path/"sample.h5",capsule)
+    with h5py.File(path, "r") as archive:
+        assert archive.attrs["schema"] == "anypost.results"
     with open_results(path) as reader:
         assert reader.components()[0]["unit"]=="Pa"
         assert reader.diagnostics["reads"]==0
@@ -32,7 +35,7 @@ def test_roundtrip(tmp_path,capsule):
         assert env.min_case_ids[0]==env.max_case_ids[0]=="a"
         np.testing.assert_array_equal(reader.associations("stress","x"),np.arange(5))
         assert reader.geometry()["positions"].shape==(5,3)
-from anypost import (ValidationError,IdentityError,FailedCaseError,UnavailableFieldError,
+from anypostfe import (ValidationError,IdentityError,FailedCaseError,UnavailableFieldError,
                      WorkingSetError,RuntimeDependencyError,ClosedReaderError)
 import copy
 import h5py

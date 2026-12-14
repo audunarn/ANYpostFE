@@ -14,7 +14,7 @@ import platform
 import sys
 from time import perf_counter
 import numpy as np
-import anypost.provider as current
+import anypostfe.provider as current
 
 
 def run(module, values, repeats):
@@ -51,7 +51,7 @@ def main():
     if args.repeats<1: parser.error('--repeats must be positive')
     values=(np.load(args.values,allow_pickle=False) if args.values else
             np.random.default_rng(20261020).normal(size=(27111,3)))
-    spec=importlib.util.spec_from_file_location('anypost._provider_baseline',args.baseline)
+    spec=importlib.util.spec_from_file_location('anypostfe._provider_baseline',args.baseline)
     baseline=importlib.util.module_from_spec(spec)
     sys.modules[spec.name]=baseline;spec.loader.exec_module(baseline)
     report=dict(python=sys.executable, version=platform.python_version(),

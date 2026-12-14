@@ -1,6 +1,6 @@
 """Workspace discriminator supplements literal predictor source inspection."""
 import numpy as np
-from anypost.stored_codec import predictor_bits
+from anypostfe.stored_codec import predictor_bits
 
 def test_ordered_prediction_has_only_row_sized_owned_scratch(monkeypatch):
     rows,width=17,101

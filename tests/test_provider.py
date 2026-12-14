@@ -2,7 +2,7 @@
 from threading import Event
 import numpy as np
 import pytest
-from anypost import (open_memory_results,reduce_samples,ValidationError,IdentityError,
+from anypostfe import (open_memory_results,reduce_samples,ValidationError,IdentityError,
     FailedCaseError,UnavailableFieldError,WorkingSetError,ClosedReaderError,RequestCancelled,UnknownCaseError)
 
 class Provider:
@@ -225,7 +225,7 @@ def test_resize_cache_evicts_only_ordinary_entries_and_rejects_atomically():
 
 
 def test_generic_rendering_vector_norm_and_absolute_native_samples():
-    from anypost import vector_magnitude,absolute_sample_max
+    from anypostfe import vector_magnitude,absolute_sample_max
     values=np.array([[3.,4.],[-5.,12.]])
     np.testing.assert_array_equal(vector_magnitude(values,components=('stored_x','stored_y')),np.linalg.norm(values,axis=-1))
     with pytest.raises(ValidationError):vector_magnitude(values,components=('only_one',))
@@ -384,7 +384,7 @@ def test_reduced_index_key_payload_is_charged_and_evicted_with_result():
 
 
 def test_partial_presence_reducer_budget_accounts_live_original_source(monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     class Partial(Provider):
         def field_descriptor(self,*args):return {'present':np.array([True,True,False])}
     p=Partial();original=module.reduce_samples;observations=[]
@@ -429,7 +429,7 @@ def test_passthrough_declared_workspace_refuses_before_source_callback():
 
 
 def test_retained_passthrough_is_admitted_before_snapshot_copy(monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     class Retained(Provider):
         provider_work_bytes=0
         def __init__(self):super().__init__();self.huge=np.ones(2048);self.queries=0
@@ -483,7 +483,7 @@ def test_passthrough_missing_declaration_and_cyclic_or_repeated_alias_graph():
 
 
 def test_fresh_nested_transport_reserves_source_snapshot_and_public_coexistence(monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     class Fresh(Provider):
         provider_work_bytes=8192
         latest=None
@@ -510,7 +510,7 @@ def test_fresh_nested_transport_reserves_source_snapshot_and_public_coexistence(
 
 
 def test_envelope_explicit_empty_raise_preserves_error_and_stops_recovery():
-    from anypost import EmptySampleError
+    from anypostfe import EmptySampleError
     p=RaggedEnvelopeProvider()
     with open_memory_results(p) as r:
         with pytest.raises(EmptySampleError) as error:r.envelope('stress','xx',[2],case_ids=['a','b'],reduction='mean',empty_policy='raise')
@@ -560,7 +560,7 @@ def test_static_list_vectors_and_case_overrides_normalize_once_before_selected_r
 
 
 def test_full_vector_validation_is_admitted_before_dynamic_list_conversion(monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     class Lists(Provider):
         def field_descriptor(self,*args):return {'sample_counts':self.large_counts}
     p=Lists();p.large_counts=[1]*10000
@@ -608,7 +608,7 @@ def test_constructor_list_normalization_refuses_conservatively_under_small_cap()
 
 
 def test_metadata_coexistence_is_admitted_before_snapshot_for_shared_arrays(monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     class Shared(Provider):
         def metadata(self):
             m=super().metadata();ids=np.arange(1024,dtype=np.int64)
@@ -632,7 +632,7 @@ def test_shared_metadata_snapshot_payload_is_deduplicated_when_admitted():
 
 
 def test_unique_metadata_graph_list_coexistence_refuses_before_snapshot(monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     class Lists(Provider):
         def metadata(self):
             m=super().metadata();m['descriptors'][0]['sample_counts']=[1]*4096;return m
@@ -642,7 +642,7 @@ def test_unique_metadata_graph_list_coexistence_refuses_before_snapshot(monkeypa
 
 
 def test_metadata_cycles_refuse_before_recursive_snapshot(monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     class Cyclic(Provider):
         def metadata(self):m=super().metadata();m['cycle']=m;return m
     monkeypatch.setattr(module,'_snapshot',lambda *args,**kwargs:(_ for _ in ()).throw(AssertionError('must refuse before copying')))
@@ -699,7 +699,7 @@ def test_narrow_selector_preallocation_is_admitted_in_int64_domain(dtype):
 
 @pytest.mark.parametrize('selection',[[0]*1000,tuple([0]*1000)])
 def test_python_selector_allocation_refuses_before_asarray(selection,monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     with open_memory_results(Provider()) as r:
         r.working_bytes=12000
         def forbidden(*args,**kwargs):raise AssertionError('selector allocation before admission')
@@ -745,7 +745,7 @@ def test_single_failed_case_error_has_exact_coverage():
         assert e.value.failed_case_ids==('failed',) and e.value.requested_case_ids==('failed',)
 
 def test_dynamic_normalization_uses_cached_metadata_sizes_not_whole_case_walk(monkeypatch):
-    import anypost.provider as module
+    import anypostfe.provider as module
     class Dynamic(Provider):
         def field_descriptor(self,*args):return {'sample_counts':[1,1,0]}
     with open_memory_results(Dynamic()) as r:
@@ -834,7 +834,7 @@ def test_reduced_zero_samples_are_missing_evidence_not_actual_source_nan(mode,po
 
 @pytest.mark.parametrize('mode',['min','max','max_abs'])
 def test_explicit_empty_zero_keeps_governing_ties_and_raise_still_refuses(mode):
-    from anypost import EmptySampleError
+    from anypostfe import EmptySampleError
     with open_memory_results(EmptyChangingProvider()) as r:
         result=r.read_envelope('stress','xx',[2],case_ids=['a','b'],mode=mode,reduction='mean',empty_policy='zero',nan_policy='raise')
         assert result.values.tolist()==[0.] and result.case_ids.tolist()==['a']
@@ -916,7 +916,7 @@ def test_omit_all_nan_case_does_not_hide_finite_governing_case(empty_policy,orde
 
 @pytest.mark.parametrize('policy',['zero','raise'])
 def test_structural_empty_policy_remains_distinct_from_all_nan_omit(policy):
-    from anypost import EmptySampleError
+    from anypostfe import EmptySampleError
     v=np.array([[np.nan,np.nan],[7.,8.]])
     counts=np.array([2,0])
     if policy=='raise':

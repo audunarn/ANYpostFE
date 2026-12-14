@@ -2,9 +2,9 @@ import json
 import h5py
 import numpy as np
 import pytest
-from anypost import write_results,open_results,ValidationError
+from anypostfe import write_results,open_results,ValidationError
 from test_archive_admission import native2
-from anypost import ArchiveSink
+from anypostfe import ArchiveSink
 
 def stream(path,c):
     with ArchiveSink(path) as sink:

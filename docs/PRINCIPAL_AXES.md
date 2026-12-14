@@ -1,6 +1,6 @@
 # Principal display axes
 
-`anypost.principal_axes(tensors, basis=None, cancel_event=None,
+`anypostfe.principal_axes(tensors, basis=None, cancel_event=None,
 working_bytes=67108864)` delegates to the NumPy-only ANYfeSolver-results runtime.
 Inputs must be admitted finite symmetric stress tensors with known sample and
 coordinate associations. The facade does not recover missing stress components.
@@ -18,8 +18,8 @@ coordinates. Cancellation is checked before admission and between bounded
 independent tensor blocks. The working estimate is admitted before conversion
 of ndarray/nested-sequence tensor inputs. Outputs publish only after completion.
 Malformed inputs, unavailable runtime capability, cancellation and working-limit
-refusal use the existing ANYpost typed errors. No archive-derived executable
-operation is registered and importing ANYpost does not import solver physics.
+refusal use the existing ANYpostFE typed errors. No archive-derived executable
+operation is registered and importing ANYpostFE does not import solver physics.
 
 Verification consists of rotated analytic eigen-residuals, canonical value
 agreement, repeated/zero tensors, basis admission, source immutability, typed

@@ -1,7 +1,7 @@
 """One-shot owner BaseException stops must durably abort even without context."""
 from pathlib import Path
 import pytest
-from anypost import ArchiveSink,ValidationError
+from anypostfe import ArchiveSink,ValidationError
 from test_storage_prediction import capsule
 
 def fill(sink,c):

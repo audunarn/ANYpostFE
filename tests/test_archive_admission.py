@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import h5py
 import numpy as np
 import pytest
-from anypost import (write_results,open_results,ArchiveSink,ValidationError,UnknownCaseError,UnavailableFieldError,FailedCaseError,RuntimeDependencyError)
+from anypostfe import (write_results,open_results,ArchiveSink,ValidationError,UnknownCaseError,UnavailableFieldError,FailedCaseError,RuntimeDependencyError)
 from test_stored_correction import capsule,bits_equal,stream
 
 
@@ -147,7 +147,7 @@ def test_new_geometry_maps_refuse_invalid_source_and_archive(tmp_path,mutation):
 
 def test_ordered_runtime_capability_and_prepared_tag_dispatch(tmp_path,monkeypatch):
     import anyfesolver_results as old
-    import anypost.archive as archive
+    import anypostfe.archive as archive
     c=native2();c['stored']={};path=write_results(tmp_path/'runtime.h5',c);calls=[]
     def prepare(basis,*,active_indices=None,combination):
         calls.append(combination)
@@ -170,7 +170,7 @@ def test_real_reader_latest_cancel_close_no_partial_cache_and_collectable(tmp_pa
     import gc,weakref
     from time import monotonic,sleep
     from queue import Queue
-    from anypost import LatestRequestLoader
+    from anypostfe import LatestRequestLoader
     c=capsule(7000);path=write_results(tmp_path/'latest.h5',c)
     reader=open_results(path,cache_bytes=4096,working_bytes=65536)
     original=reader._spatial_read;entered=Event();release=Event();queue=Queue();seen=[];calls=[]
@@ -238,7 +238,7 @@ def test_missing_dependency_case_admission_precedes_runtime_and_empty_allocation
     path=write_results(tmp_path/'dependent.h5',c)
     with open_results(path) as reader:
         assert [d['availability'] for d in reader.case_components('c0')]==['unavailable','unavailable']
-        monkeypatch.setattr('anypost.archive.importlib.import_module',lambda name: (_ for _ in ()).throw(AssertionError('unavailable dependency imported runtime')))
+        monkeypatch.setattr('anypostfe.archive.importlib.import_module',lambda name: (_ for _ in ()).throw(AssertionError('unavailable dependency imported runtime')))
         with pytest.raises(UnavailableFieldError):reader.read_field('c0','stress','other',[])
         assert reader.diagnostics['reads']==0
 

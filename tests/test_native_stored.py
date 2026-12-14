@@ -3,8 +3,8 @@ import json
 import h5py
 import numpy as np
 import pytest
-from anypost import write_results,open_results,ArchiveSink,ValidationError
-from anypost.stored_codec import STORED_CODEC,NATIVE_STORED_CODEC,stored_shape,predictor_bits
+from anypostfe import write_results,open_results,ArchiveSink,ValidationError
+from anypostfe.stored_codec import STORED_CODEC,NATIVE_STORED_CODEC,stored_shape,predictor_bits
 from test_stored_correction import capsule,bits_equal,stream
 
 
@@ -103,7 +103,7 @@ def test_one_native_station_does_not_touch_other_corrupt_chunks(tmp_path):
 
 
 def test_derived_target_is_capped_by_unchanged_complete_cost_and_working_budget():
-    from anypost.archive import ResultsReader,COMPUTE_BYTES
+    from anypostfe.archive import ResultsReader,COMPUTE_BYTES
     from types import SimpleNamespace
     assert COMPUTE_BYTES==64*1024**2
     for working in (4096,256*1024**2):

@@ -1,11 +1,13 @@
-# ANYpost
+# ANYpostFE
 
-ANYpost stores engineering results as atomic, model-bound HDF5 archives and reads selected scalar fields or stable envelopes. Engineering values remain float64. Importing ANYpost requires NumPy/h5py; stored archives do not require ANYfeSolver or its lightweight runtime.
+Install with `python -m pip install ANYpostFE` or run `python -m pip install .` from this checkout. Import `anypostfe`. Existing HDF5 archives retain their `anypost.results` schema and need no conversion.
+
+ANYpostFE stores engineering results as atomic, model-bound HDF5 archives and reads selected scalar fields or stable envelopes. Engineering values remain float64. Importing ANYpostFE requires NumPy/h5py; stored archives do not require ANYfeSolver or its lightweight runtime.
 
 ```python
-from anypost import write_results, open_results
-write_results("analysis.anypost.h5", capsule)
-with open_results("analysis.anypost.h5", expected_model_identity="model-42") as results:
+from anypostfe import write_results, open_results
+write_results("analysis.anypostfe.h5", capsule)
+with open_results("analysis.anypostfe.h5", expected_model_identity="model-42") as results:
     descriptors = results.components()  # metadata only
     cases = results.cases()             # includes failure diagnostics
     values = results.read_field("case-1", "stress", "von_mises")
@@ -16,7 +18,7 @@ with open_results("analysis.anypost.h5", expected_model_identity="model-42") as 
 
 The default result/basis cache ceiling is 2 GiB. `working_bytes` defaults to 256 MiB and is separately enforced before output allocations; requests too large for the working cap must use a spatial selection. Recovery and envelope evaluation use spatial chunks. The working cap accounts managed numeric buffers and selections; Python/HDF5 implementation overhead and the OS file cache are separate from these diagnostics. `diagnostics` reports resident/peak cache bytes, reads, reconstructions and accounted working bytes. `set_external_cache_bytes(owner_key, byte_count)` registers retained rendering buffers under the same cache ceiling; release with zero. Geometry is outside the result cache.
 
-The base package supports Python 3.10+; the optional solver runtime requires Python 3.11+. Offline reconstruction lazily imports `anyfesolver_results`, checks its runtime identity, and admits completed certified cases only. ANYpost contains no element recovery equations. Entirely stored data needs no runtime; missing runtime raises `RuntimeDependencyError`. Failed cases remain discoverable and are excluded from envelopes. Exact ties use the first requested admitted case unless descriptor `tie_policy="last"` records a last-requested override. Solver descriptors may record `tie_policy="exact_earliest_input_index"`; then unique nonnegative case `input_index` values choose the earliest original solver input even for a reversed subset. Float64 near ties remain distinct, and failed cases cannot govern. `active_indices` preserves original one-based response-column indices; coefficients are packed in that order and an empty active list returns the baseline once.
+The base package supports Python 3.10+; the optional solver runtime requires Python 3.11+. Offline reconstruction lazily imports `anyfesolver_results`, checks its runtime identity, and admits completed certified cases only. ANYpostFE contains no element recovery equations. Entirely stored data needs no runtime; missing runtime raises `RuntimeDependencyError`. Failed cases remain discoverable and are excluded from envelopes. Exact ties use the first requested admitted case unless descriptor `tie_policy="last"` records a last-requested override. Solver descriptors may record `tie_policy="exact_earliest_input_index"`; then unique nonnegative case `input_index` values choose the earliest original solver input even for a reversed subset. Float64 near ties remain distinct, and failed cases cannot govern. `active_indices` preserves original one-based response-column indices; coefficients are packed in that order and an empty active list returns the baseline once.
 
 ANYfem v1 `anyfem.result` HDF5 sidecars are supported read-only, preserving frame-major fields, component/sample axes, missing-data NaNs, source descriptors, tables, IDs and provenance. Legacy case IDs are zero-based frame index strings. Legacy sidecars carry model/mesh hashes and refer to a separate mesh artifact; `geometry()` is empty. Ambiguous component axes and missing association tables are refused. No pickle is read.
 
@@ -27,9 +29,9 @@ License: MPL-2.0.
 Large exports use the solver's structural sink protocol directly:
 
 ```python
-from anypost import ArchiveSink
+from anypostfe import ArchiveSink
 from anyfesolver import export_recovery_capsule_to_sink
-with ArchiveSink("analysis.anypost.h5") as sink:
+with ArchiveSink("analysis.anypostfe.h5") as sink:
     export_recovery_capsule_to_sink(
         evaluator, cases, sink=sink,
         model_identity="model-42", mesh_identity="mesh-42", batch_size=32)
@@ -44,7 +46,7 @@ Derived-reader computation uses a configurable managed tile target (64 MiB by de
 Native archives are self-contained. External/soft HDF5 links, virtual datasets and raw external-storage datasets are refused before field or geometry access, preventing absent backing files from producing fill-zero engineering success.
 
 
-When the lightweight runtime supplies the additive `prepare_response` and `reconstruct_prepared_response` pair, ANYpost caches its immutable baseline/selected-column object in the same byte-accounted LRU. Cache identity includes model, mesh, component, spatial grid and original active-column tuple; cases share a prepared block without sharing coefficient values. The runtime continues to own validation and numerical reconstruction. Preparation reserves source/conversion/selected matrices conservatively before allocation, and verifies exact reported numeric buffer bytes. Older runtime builds retain the original reconstruction path; warm performance acceptance requires the measured runtime capability. An incomplete additive API or invalid buffer accounting is a typed refusal.
+When the lightweight runtime supplies the additive `prepare_response` and `reconstruct_prepared_response` pair, ANYpostFE caches its immutable baseline/selected-column object in the same byte-accounted LRU. Cache identity includes model, mesh, component, spatial grid and original active-column tuple; cases share a prepared block without sharing coefficient values. The runtime continues to own validation and numerical reconstruction. Preparation reserves source/conversion/selected matrices conservatively before allocation, and verifies exact reported numeric buffer bytes. Older runtime builds retain the original reconstruction path; warm performance acceptance requires the measured runtime capability. An incomplete additive API or invalid buffer accounting is a typed refusal.
 
 Actual HDF5 I/O/checksum failures raise typed `ValidationError` with the original `OSError` chained as the cause. A field-local damaged chunk does not hide discoverable case/component metadata; constructor failures close their opened file handles. Native coefficient/association/geometry paths and legacy field/table/association paths share this error boundary.
 
@@ -54,7 +56,7 @@ Native `anypost.results/1` response matrices may use the optional `uniform_sampl
 
 The reader maps requested logical rows to their group and sample position, reads only those response rows, and restores reverse/arbitrary/duplicate request order before calling the unchanged lightweight runtime. Decoded values remain exact float64 source values; no averaging or source equations change. Codec shape and metadata are admitted at open; the complete association digest, equal-group layout and unique group IDs are proved in bounded temporary buffers before response access, with compact immutable proofs surviving `clear_cache()`. Unknown codecs, malformed shapes/layouts, changed association bindings and damaged checksum chunks are typed refusals. Flat native and legacy archives remain readable. Splitting sample positions into separate chunks can materially increase archive size when the original data compress repeated sample rows well; selective-read speed and archive size should both be measured on representative data.
 
-The optional `results` dependency admits ANYfeSolver-results major versions 1 and 2 (`>=2.2.0,<3`); that runtime requires Python 3.11 or newer, while the stored-only ANYpost package supports Python 3.10 or newer.
+The base package supports Python 3.10 or newer. Replay through the optional `results` extra requires `ANYfeSolver-results>=2.2.0,<3`. The 2.2.0 runtime requires Python 3.14 or newer. Until a compatible release is available on PyPI, install it from the matching ANYfeSolver checkout with `python -m pip install ../ANYfeSolver/packages/results ".[results]"` from this repository.
 
 UI hosts can prefetch geometry and descriptor snapshots from the same live reader on their I/O executor, then attach the retained view on the viewer owner thread:
 
@@ -199,7 +201,7 @@ Capsule2 reconstructable fields use closed source wire classes: canonical node d
 
 Uppercase nodal DOF component labels UX/UY/UZ/RX/RY/RZ/FX/FY/FZ/MX/MY/MZ are reserved for canonical node replay in capsule2, even when quantity/location are disguised as stress/element. Future element outputs using these labels need a versioned source-class extension.
 
-ANYpost 0.1.2 includes `open_memory_results(provider, cache_bytes=2<<30,
+ANYpostFE 0.1.2 includes `open_memory_results(provider, cache_bytes=2<<30,
 working_bytes=128<<20, expected_model_identity=None)`. The provider owns recovery
 and lifetime; closing the reader releases its buffers and never closes the provider.
 No query creates a temporary archive or imports ANYfem or a solver runtime.
@@ -274,7 +276,7 @@ Unreduced provider envelopes combine entity presence with each case's declared s
 
 Provider index-selection key payloads count toward cache residency together with field values, including eviction, resize and oversized-value decisions. Partial-presence reductions include the live original source array as well as the selected copy and output. Descriptor keys must be nonempty and unique across expanded components; shared explicit keys are refused rather than silently renamed.
 
-Optional provider geometry/associations/history/table/query transports require a nonnegative integer provider_work_bytes declaration. It bounds every new provider allocation through return; zero explicitly means pre-retained results. ANYpost reserves this workspace before invoking the provider. Optional passthrough_work_bytes(method_name,*args,**kwargs) supplies a request-specific bound; its own work is admitted under the global bound first. After return, a conservative expanded graph bound (including repeated aliases) admits source, snapshot and public-return coexistence before copying. Cyclic graphs are refused. Snapshot arrays remain immutable byte-backed views and maps immutable. Physics/model/pre-retained source residency remains provider-owned and separately accounted; this contract does not bound arbitrary dishonest callbacks or total process RSS.
+Optional provider geometry/associations/history/table/query transports require a nonnegative integer provider_work_bytes declaration. It bounds every new provider allocation through return; zero explicitly means pre-retained results. ANYpostFE reserves this workspace before invoking the provider. Optional passthrough_work_bytes(method_name,*args,**kwargs) supplies a request-specific bound; its own work is admitted under the global bound first. After return, a conservative expanded graph bound (including repeated aliases) admits source, snapshot and public-return coexistence before copying. Cyclic graphs are refused. Snapshot arrays remain immutable byte-backed views and maps immutable. Physics/model/pre-retained source residency remains provider-owned and separately accounted; this contract does not bound arbitrary dishonest callbacks or total process RSS.
 
 Provider boundary details (0.1.2): `empty_policy="raise"` raises public `EmptySampleError` (an `UnavailableFieldError` subtype); envelopes propagate this explicit reduction refusal immediately. All-failed and strict-failed `FailedCaseError` expose `failed_case_ids` and `requested_case_ids`. A case sequence must not be a string; an empty index list selects zero rows.
 
@@ -296,6 +298,6 @@ Descriptor IDs must be an integer vector even when an explicit spatial count is 
 
 `empty_policy="zero"|"raise"` applies to structurally present rows with zero actual samples. Under `nan_policy="omit"`, counted rows whose actual samples are all NaN produce NaN, without invented zero or empty-row refusal; omit envelopes then permit another finite case to govern. Default propagate and raw native semantics are unchanged.
 
-Legacy ANYfem sidecar metadata copies retain raw NaN frame/ordinal labels and independent array/container copies. Identical full root/quantity axes pair NaNs by original row order; independent or ambiguous subset axes retain quantity-scoped identities. Public discovery needs no field-value loads. This compatibility rule does not permit nonfinite JSON in native ANYpost archives.
+Legacy ANYfem sidecar metadata copies retain raw NaN frame/ordinal labels and independent array/container copies. Identical full root/quantity axes pair NaNs by original row order; independent or ambiguous subset axes retain quantity-scoped identities. Public discovery needs no field-value loads. This compatibility rule does not permit nonfinite JSON in native ANYpostFE archives.
 
 Association-pool storage may hard-link equal tables. Derived admission compares complete persisted dependency mappings before any field reconstruction, independently of requested selection. A corruption test for one dependency must first detach that link; mutating a shared table changes every linked mapping and does not create a differing dependency.

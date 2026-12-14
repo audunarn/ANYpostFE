@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from anypost import write_results,open_results
+from anypostfe import write_results,open_results
 from test_derived_caching import shell_capsule
 
 

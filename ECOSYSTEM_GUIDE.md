@@ -1,15 +1,15 @@
-# ANYpost ecosystem boundary
+# ANYpostFE ecosystem boundary
 
 Apply `ANY_ECOSYSTEM_RISK_PROPORTIONATE_ENGINEERING_V1`, revision
 `2026-09-24.2`, from `C:/Github/ANYopenSoft/governance/ECOSYSTEM_PHILOSOPHY.md`.
 Read the current global `~/.codex/AGENTS.md` before repository work.
 
-The user-approved 2026-10-12 boundary assigns ANYpost the shared result archive,
+The user-approved 2026-10-12 boundary assigns ANYpostFE the shared result archive,
 selection, caching, envelopes and presentation preparation service. ANYfem and
 ANYmarine retain their application workflows. ANYfeSolver owns physical recovery,
 certification and the separately installable ANYfeSolver-results runtime;
-ANY3dView owns rendering. There are no reverse imports from ANYpost to ANYfem
-or from ANYfeSolver to ANYpost.
+ANY3dView owns rendering. There are no reverse imports from ANYpostFE to ANYfem
+or from ANYfeSolver to ANYpostFE.
 
 Maintain one living record at `docs/IMPLEMENTATION_TASK.md`. Existing scientific
 tolerances, native authority, failed evidence, qualification scope and frozen

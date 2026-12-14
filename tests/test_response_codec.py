@@ -2,7 +2,7 @@ import json
 import h5py
 import numpy as np
 import pytest
-from anypost import ArchiveSink, write_results, open_results, ValidationError
+from anypostfe import ArchiveSink, write_results, open_results, ValidationError
 from test_stream import header, case, descriptor, final
 from test_checksum_corruption import corrupt_payload, assert_checksum_error
 from test_derived_caching import shell_capsule, reference
@@ -93,7 +93,7 @@ def test_codec_association_tamper_refused_and_real_response_checksum(tmp_path):
 
 
 def test_rehashed_duplicate_group_metadata_refused(tmp_path):
-    from anypost.codec import association_digest
+    from anypostfe.codec import association_digest
     path=write_results(tmp_path/"duplicate-group.h5",native())
     with h5py.File(path,"r+") as h:
         group=h["components/0"];values=group["associations"][:];values[14:21,0]=values[0,0]

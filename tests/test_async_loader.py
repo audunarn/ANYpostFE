@@ -2,7 +2,7 @@ from queue import Queue
 from threading import Event
 import time
 import pytest
-from anypost.async_loader import LatestRequestLoader
+from anypostfe.async_loader import LatestRequestLoader
 
 
 def until(predicate, timeout=2):

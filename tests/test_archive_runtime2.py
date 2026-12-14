@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 import anyfesolver_results as runtime
-from anypost import write_results,open_results,ArchiveSink,UnavailableFieldError
+from anypostfe import write_results,open_results,ArchiveSink,UnavailableFieldError
 from test_stored_correction import bits_equal,capsule
 pytestmark=pytest.mark.skipif(runtime.RUNTIME_ID!='anysolver-results/2',reason='Requires frozen source/runtime2 installed pair')
 

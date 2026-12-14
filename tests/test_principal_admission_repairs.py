@@ -4,7 +4,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 import pytest
-from anypost import write_results,open_results,ValidationError,RecoveryError
+from anypostfe import write_results,open_results,ValidationError,RecoveryError
 from test_nodal_replay_admission import nodal,stream
 from test_archive_admission import native2
 from test_derived_caching import shell_capsule
@@ -27,7 +27,7 @@ def test_forged_alias_native_open_refuses_before_runtime_import(tmp_path,locatio
         meta=json.loads(h['metadata_json'][()]);meta['descriptors'][0].update(key='translation:UX',quantity_id='translation',component='UX',location=location)
         meta['cases'][0]['displacement_portable']=False
         del h['metadata_json'];h.create_dataset('metadata_json',data=json.dumps(meta),dtype=h5py.string_dtype())
-    monkeypatch.setattr('anypost.archive.importlib.import_module',lambda *_:pytest.fail('admission refusal precedes runtime'))
+    monkeypatch.setattr('anypostfe.archive.importlib.import_module',lambda *_:pytest.fail('admission refusal precedes runtime'))
     with pytest.raises(ValidationError,match='canonical'):open_results(path)
 
 
@@ -73,15 +73,15 @@ def test_stress_disguise_with_reserved_dof_component_refuses_write_and_open(tmp_
     with h5py.File(path,'r+') as h:
         meta=json.loads(h['metadata_json'][()]);meta['descriptors'][0].update(key='translation:UX',quantity_id='stress',component='UX',location='element');meta['cases'][0]['displacement_portable']=False
         del h['metadata_json'];h.create_dataset('metadata_json',data=json.dumps(meta),dtype=h5py.string_dtype())
-    monkeypatch.setattr('anypost.archive.importlib.import_module',lambda *_:pytest.fail('wire admission precedes runtime'))
+    monkeypatch.setattr('anypostfe.archive.importlib.import_module',lambda *_:pytest.fail('wire admission precedes runtime'))
     with pytest.raises(ValidationError,match='canonical'):open_results(path)
 
 
 def test_canonical_nodal_class_still_honours_explicit_displacement_refusal(tmp_path,monkeypatch):
-    from anypost import UnavailableFieldError
+    from anypostfe import UnavailableFieldError
     c=nodal();c['cases']=tuple(dict(case,displacement_portable=False) for case in c['cases'])
     path=write_results(tmp_path/'canonical-refused.h5',c)
-    monkeypatch.setattr('anypost.archive.importlib.import_module',lambda *_:pytest.fail('case flag refusal precedes runtime'))
+    monkeypatch.setattr('anypostfe.archive.importlib.import_module',lambda *_:pytest.fail('case flag refusal precedes runtime'))
     with open_results(path) as reader:
         assert reader.case_components('c0')[0]['availability']=='unavailable'
         with pytest.raises(UnavailableFieldError):reader.read_field('c0','displacement','UX',[])

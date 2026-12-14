@@ -5,7 +5,7 @@ from concurrent.futures import CancelledError
 import h5py
 import numpy as np
 import pytest
-from anypost import open_results,ValidationError,UnavailableFieldError,FailedCaseError
+from anypostfe import open_results,ValidationError,UnavailableFieldError,FailedCaseError
 
 
 def fixture(path,*,location='global',names=('x','y','z'),frames=(0.,2.),dtype='float64',partial=False):

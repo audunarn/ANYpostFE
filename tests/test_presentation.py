@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from threading import get_ident, Event
 from any3dview.retained import MeshHandle
-from anypost.presentation import RetainedResultView, PresentationError
+from anypostfe.presentation import RetainedResultView, PresentationError
 
 
 class Reader:

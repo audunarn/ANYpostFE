@@ -6,9 +6,9 @@ import importlib
 import h5py
 import numpy as np
 import pytest
-from anypost import write_results,open_results,ArchiveSink
-from anypost.errors import ValidationError,WorkingSetError,UnavailableFieldError,RuntimeDependencyError
-from anypost import storage_prediction as prediction
+from anypostfe import write_results,open_results,ArchiveSink
+from anypostfe.errors import ValidationError,WorkingSetError,UnavailableFieldError,RuntimeDependencyError
+from anypostfe import storage_prediction as prediction
 
 def capsule(count=9,derived=False):
     names=('axial_stress','bending_stress_y','bending_stress_z','shear_stress_y','shear_stress_z','torsional_stress') if derived else ('axial_stress',)
@@ -247,7 +247,7 @@ def test_shared_association_still_checks_independent_role_digest(tmp_path,stream
         with open_results(path):pass
 
 def test_association_pool_preserves_shape_order_and_distinct_tables(tmp_path):
-    from anypost.archive import _AssociationPool
+    from anypostfe.archive import _AssociationPool
     with h5py.File(tmp_path/'pool.h5','w') as file:
         pool=_AssociationPool();a=np.array([101,103,105],dtype=np.int64)
         first=pool(file,'associations',a,None,integer=True)

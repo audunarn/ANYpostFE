@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from anypost import (open_memory_results, reduce_samples, RequestCancelled,
+from anypostfe import (open_memory_results, reduce_samples, RequestCancelled,
                      ValidationError, WorkingSetError)
 
 

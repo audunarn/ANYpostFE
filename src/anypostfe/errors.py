@@ -1,6 +1,6 @@
 """Typed errors at archive, qualification, and resource boundaries."""
 class ResultsError(Exception):
-    """Base error for ANYpost."""
+    """Base error for ANYpostFE."""
 class ValidationError(ResultsError, ValueError):
     """Malformed archive or capsule."""
 class IdentityError(ValidationError):

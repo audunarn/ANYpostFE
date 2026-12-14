@@ -103,7 +103,7 @@ class ArchiveSink:
         except Exception as error:
             self._diagnostic_error = str(error)
             note = getattr(exc,"add_note",None)
-            if note is not None:note(f"ANYpost diagnostic persistence failed: {error}")
+            if note is not None:note(f"ANYpostFE diagnostic persistence failed: {error}")
 
     def capsule_failed(self, record):
         """Optional terminal failure callback; preserve one diagnostic per attempt.

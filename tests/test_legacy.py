@@ -2,7 +2,7 @@ import h5py
 import json
 import numpy as np
 import pytest
-from anypost import open_results,FailedCaseError,UnavailableFieldError,IdentityError
+from anypostfe import open_results,FailedCaseError,UnavailableFieldError,IdentityError
 
 def legacy_fixture(path,*,partial=False,samples=False):
     with h5py.File(path,"w") as h:
@@ -46,7 +46,7 @@ def test_legacy_samples_exact_associations(tmp_path):
 @pytest.mark.parametrize("with_components", [False, True])
 def test_contiguous_sample_slabs_preserve_component_order_and_missing_values(
         tmp_path, monkeypatch, with_components):
-    from anypost import legacy
+    from anypostfe import legacy
 
     path = tmp_path / "samples.h5"
     legacy_fixture(path)
@@ -92,7 +92,7 @@ def test_contiguous_sample_slabs_preserve_component_order_and_missing_values(
 def test_contiguous_sample_read_respects_cancellation_and_working_set(tmp_path, monkeypatch):
     from concurrent.futures import CancelledError
     from threading import Event
-    from anypost import WorkingSetError, legacy
+    from anypostfe import WorkingSetError, legacy
 
     path = tmp_path / "samples.h5"
     raw = legacy_fixture(path, samples=True)
@@ -185,7 +185,7 @@ def test_independent_ambiguous_nan_labels_remain_quantity_scoped(tmp_path):
 
 
 def test_legacy_nan_partial_status_unknown_and_closed_metadata_access(tmp_path):
-    from anypost import UnknownCaseError,ClosedReaderError
+    from anypostfe import UnknownCaseError,ClosedReaderError
     path=tmp_path/'partial_nan.h5';legacy_fixture(path,partial=True)
     with h5py.File(path,'r+') as h:
         h['frames/values'][:]=[np.nan,np.nan];h['fields/stress'].attrs['frames']='[NaN,NaN]'
@@ -200,8 +200,8 @@ def test_legacy_nan_partial_status_unknown_and_closed_metadata_access(tmp_path):
 
 
 def test_native_metadata_still_refuses_nonfinite_json(tmp_path):
-    from anypost import ValidationError,write_results
-    from anypost.shared_metadata import clone
+    from anypostfe import ValidationError,write_results
+    from anypostfe.shared_metadata import clone
     from test_shared_metadata import capsule,record
     with pytest.raises(ValidationError):clone({'frame':np.nan})
     cap=capsule([record('c0')]);cap['cases'][0]['frame']=np.nan

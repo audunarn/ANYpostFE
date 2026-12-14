@@ -1,4 +1,4 @@
-# ANYpost working instructions
+# ANYpostFE working instructions
 
 Read the current global `~/.codex/AGENTS.md`, `ECOSYSTEM_GUIDE.md`, and needed
 ranges of the canonical ecosystem philosophy before substantial work.

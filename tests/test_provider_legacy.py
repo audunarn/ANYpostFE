@@ -2,7 +2,7 @@ from threading import Event
 import h5py
 import numpy as np
 import pytest
-from anypost import open_results,UnavailableFieldError,WorkingSetError,ValidationError
+from anypostfe import open_results,UnavailableFieldError,WorkingSetError,ValidationError
 from concurrent.futures import CancelledError
 from test_legacy import legacy_fixture
 
@@ -46,7 +46,7 @@ def test_global_history_field_uses_explicit_frame_axis(tmp_path):
 
 
 def test_explicit_partial_stored_read_does_not_change_source_status(tmp_path):
-    from anypost import FailedCaseError
+    from anypostfe import FailedCaseError
     path=tmp_path/'partial.h5';values=legacy_fixture(path,partial=True)
     with open_results(path) as r:
         assert r.cases()[1]['status']=='partial'
@@ -102,7 +102,7 @@ def test_independent_quantity_axes_preserve_root_cases_and_local_rows(tmp_path):
 
 
 def test_scoped_partial_snapshots_keep_status_and_refuse_normal_access(tmp_path):
-    from anypost import FailedCaseError,UnknownCaseError
+    from anypostfe import FailedCaseError,UnknownCaseError
     path=tmp_path/'independent_partial.h5';legacy_fixture(path,partial=True)
     _independent_axis(path,[1.,2.],[100.,200.])
     with open_results(path) as r:

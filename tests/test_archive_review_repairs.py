@@ -6,7 +6,7 @@ import h5py
 import numpy as np
 import pytest
 import anyfesolver_results as runtime
-from anypost import (write_results,open_results,ValidationError,UnavailableFieldError,RecoveryError,WorkingSetError,IdentityError)
+from anypostfe import (write_results,open_results,ValidationError,UnavailableFieldError,RecoveryError,WorkingSetError,IdentityError)
 from test_archive_admission import native2
 from test_stored_correction import capsule,stream,bits_equal
 
@@ -22,7 +22,7 @@ def test_capsule2_missing_flag_writer_stream_and_reader_fail_closed(tmp_path,mis
     with h5py.File(path,'r+') as h:
         meta=json.loads(h['metadata_json'][()]);meta['cases'][0].pop(missing)
         del h['metadata_json'];h.create_dataset('metadata_json',data=json.dumps(meta),dtype=h5py.string_dtype())
-    monkeypatch.setattr('anypost.archive.importlib.import_module',lambda name: (_ for _ in ()).throw(AssertionError('missing flag imported runtime')))
+    monkeypatch.setattr('anypostfe.archive.importlib.import_module',lambda name: (_ for _ in ()).throw(AssertionError('missing flag imported runtime')))
     with pytest.raises(ValidationError):open_results(path)
 
 

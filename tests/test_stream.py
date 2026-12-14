@@ -1,7 +1,7 @@
 import numpy as np
 import h5py
 import pytest
-from anypost import ArchiveSink,open_results,ValidationError,ClosedReaderError
+from anypostfe import ArchiveSink,open_results,ValidationError,ClosedReaderError
 
 def header(n=5):
     return dict(schema="anysolver.recovery_capsule",version=1,runtime="anysolver-results/1",contract="anysolver.recovery_capsule/1",model_identity="stream-model",mesh_identity="stream-mesh",model_provenance={"snapshot_content_digest":"fixture"},solver_identity={"source":"stream-test"},patterns=("p1","p2"),geometry={},responses={"sx":np.column_stack((np.arange(n,dtype=float),np.ones(n),np.arange(n,dtype=float)*2))},associations={"sx":np.arange(n)},derived={})
@@ -133,7 +133,7 @@ def test_stream_derived_associations_and_failed_case_metadata(tmp_path):
         sink.capsule_begin(h);sink.capsule_case(case("good"),np.ones(2))
         sink.capsule_case(dict(case("failed"),status="failed",certified=False,diagnostics=["retained failure"]),np.zeros(2))
         sink.capsule_end(f)
-    from anypost import FailedCaseError
+    from anypostfe import FailedCaseError
     with open_results(path) as reader:
         assert reader.cases()[1]["diagnostics"]==["retained failure"]
         with pytest.raises(FailedCaseError):reader.read_field("failed","stress","eq")

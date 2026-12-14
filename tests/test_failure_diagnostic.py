@@ -1,7 +1,7 @@
 import json
 import numpy as np
 import pytest
-from anypost import ArchiveSink,ValidationError
+from anypostfe import ArchiveSink,ValidationError
 from test_stored_correction import capsule
 
 
@@ -44,6 +44,7 @@ def test_direct_context_and_close_failures_keep_primary_and_single_artifact(tmp_
     assert caught.value is error and not path.exists()
     assert len(list(tmp_path.glob("*.failure.json")))==1
     data=json.loads(sink.diagnostic_path.read_text());assert data["message"]==str(error) and data["input_case_ids_complete"] is False
+    assert data["schema"] == "anypost.archive_failure"
     with pytest.raises(ValidationError):sink.close()
     assert len(list(tmp_path.glob("*.failure.json")))==1
 

@@ -27,7 +27,7 @@ class LatestRequestLoader:
 
     def __init__(self, dispatch: Callable[[Callable[[], None]], None]):
         self._dispatch = dispatch
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="anypost-read")
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="anypostfe-read")
         self._lock = RLock()
         self._serial = 0
         self._closed = False
