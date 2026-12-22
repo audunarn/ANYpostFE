@@ -1,4 +1,5 @@
 """Read-only ANYfem v1 sidecars, with explicit frame and sample semantics."""
+import hashlib
 import json
 import marshal
 from copy import deepcopy
@@ -25,7 +26,7 @@ class LegacyResultsReader(ResultsReader):
         # Producers repeat one provenance text on every field of a request, and
         # it grows with elements x cases. Identical text is decoded once; public
         # accessors give every field a copy of its own (``_detached``).
-        decoded={}
+        decoded={};repeated=set()
         try:
             for source_key, group in h["fields"].items():
                 attrs={}
@@ -33,8 +34,10 @@ class LegacyResultsReader(ResultsReader):
                     if isinstance(value,(str,bytes)):
                         value=_text(value)
                         if value[:1] in ("[","{"):
-                            text=(name,value)
-                            if text not in decoded:decoded[text]=json.loads(value)
+                            # By digest: the texts themselves are not kept.
+                            text=(name,len(value),hashlib.sha256(value.encode('utf-8','surrogatepass')).digest())
+                            if text in decoded:repeated.add(text)
+                            else:decoded[text]=json.loads(value)
                             value=decoded[text]
                     elif isinstance(value,np.generic): value=value.item()
                     attrs[name]=value
@@ -116,7 +119,7 @@ class LegacyResultsReader(ResultsReader):
             provenance={}
             for name,ds in h.get("metadata",{}).items():
                 provenance[name.removesuffix("_json")]=json.loads(_text(ds[()]))
-            self._decoded={id(value):marshal.dumps(value) for value in decoded.values()}
+            self._decoded={id(decoded[text]):marshal.dumps(decoded[text]) for text in repeated}
             self._meta=dict(schema="anyfem.result",version=1,runtime=None,
                             model_identity=self.model_identity,mesh_identity=self.mesh_identity,
                             cases=cases,descriptors=list(self._descriptors.values()),patterns=[],
@@ -300,6 +303,9 @@ class LegacyResultsReader(ResultsReader):
             for position in range(0,len(indices),limit):
                 part=indices[position:position+limit]
                 yield position,slice(part[0],part[-1]+1,part.step if len(part)>1 else 1)
+            return
+        if isinstance(indices,range):
+            for position,index in enumerate(indices):yield position,slice(index,index+1)
             return
         # Find runs in short windows: the scratch does not grow with the request.
         for offset in range(0,len(indices),_RUN_WINDOW):

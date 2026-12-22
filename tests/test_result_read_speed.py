@@ -184,3 +184,27 @@ def test_max_abs_does_not_expose_masked_samples():
         quiet.filter(UserWarning)
         assert np.isnan(reduce_samples(values, 'max_abs')).all()
         np.testing.assert_array_equal(reduce_samples(values, 'max_abs', nan_policy='omit'), [np.nan, 1.])
+
+
+def test_distinct_metadata_is_not_kept_twice(tmp_path):
+    path = tmp_path / 'distinct.h5'
+    legacy_fixture(path)
+    with h5py.File(path, 'a') as handle:
+        for i in range(3):
+            handle.copy('fields/stress', handle['fields'], name=f'f{i}')
+            handle[f'fields/f{i}'].attrs['provenance'] = json.dumps({'rows': [i] * 5000})
+    with open_results(path) as reader:
+        assert sum(map(len, reader._decoded.values())) < 2000
+        first, second = (next(d for d in reader.components() if d['quantity_id'] == n) for n in ('f0', 'f1'))
+        assert first['provenance']['rows'][0] == 0 and second['provenance']['rows'][0] == 1
+
+
+def test_descending_rows_need_no_window():
+    import tracemalloc
+    blocks = legacy.LegacyResultsReader._row_blocks(range(8191, -1, -1), 1)
+    tracemalloc.start()
+    try:
+        assert next(blocks) == (0, slice(8191, 8192)) and sum(1 for _ in blocks) == 8191
+        assert tracemalloc.get_traced_memory()[1] < 20_000
+    finally:
+        tracemalloc.stop()
