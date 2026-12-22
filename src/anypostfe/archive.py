@@ -1073,7 +1073,7 @@ class ResultsReader:
                 try: self._admit(ci,key,runtime_required=False)
                 except UnavailableFieldError: unavailable.append((cid,ci))
             if unavailable:
-                unavailable.sort(key=lambda item:((index if type(index:=self._meta["cases"][item[1]].get("input_index")) is int and index>=0 else item[1]),item[1]))
+                unavailable.sort(key=lambda item:((index if type(index:=(self._meta["cases"][item[1]] if item[1]>=0 else {}).get("input_index")) is int and index>=0 else item[1]),item[1]))
                 ids=tuple(cid for cid,_ in unavailable)
                 error=UnavailableFieldError(f"envelope component {key!r} unavailable for cases {ids!r}",unavailable_case_ids=ids)
                 error.requested_case_ids=tuple(chosen);error.failed_case_ids=tuple(failed)
