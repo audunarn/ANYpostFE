@@ -69,6 +69,17 @@ def test_repeated_metadata_text_is_decoded_once_and_never_shared(tmp_path, monke
             assert again == {'marker': 'repeated-provenance', 'rows': [1, 2, 3]}
 
 
+def test_equal_text_of_two_attributes_stays_two_objects(tmp_path):
+    path = tmp_path / 'equal.h5'
+    legacy_fixture(path)
+    with h5py.File(path, 'a') as handle:
+        handle['fields/stress'].attrs.update(notes='[]', remarks='[]')
+    with open_results(path) as reader:
+        for record in (reader.components()[0], reader.metadata()['original_descriptors'][0]):
+            record['notes'].append('x')
+            assert record['remarks'] == []
+
+
 @pytest.mark.parametrize('shape', [(300,), (300, 3)])
 @pytest.mark.parametrize('selection', [
     None, slice(None), slice(10, 250), slice(3, 290, 7), slice(None, None, -1), slice(280, 5, -3),

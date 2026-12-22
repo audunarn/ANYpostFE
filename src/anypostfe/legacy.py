@@ -33,8 +33,8 @@ class LegacyResultsReader(ResultsReader):
                     if isinstance(value,(str,bytes)):
                         value=_text(value)
                         if value[:1] in ("[","{"):
-                            text=value
-                            if text not in decoded:decoded[text]=json.loads(text)
+                            text=(name,value)
+                            if text not in decoded:decoded[text]=json.loads(value)
                             value=decoded[text]
                     elif isinstance(value,np.generic): value=value.item()
                     attrs[name]=value
