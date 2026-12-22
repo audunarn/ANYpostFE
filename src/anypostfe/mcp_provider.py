@@ -62,7 +62,9 @@ _GUIDE = (
     "components, units, basis, location) and results.cases. Then results.extremes or results.envelope; use "
     "results.read_field with ids for particular nodes/elements. Every value is in the unit and basis of its "
     "quantity. 'row' is the native sample row; an element may have several rows (samples). Failed cases are "
-    "refused or listed, never read. A value of null is a missing-entity marker of an anyfem.result file. "
+    "refused or listed, never read. A value of null is a missing-entity marker of an anyfem.result file, "
+    "unless the row has 'infinite'; extremes and envelopes over infinite values are refused. A legacy field "
+    "on frames of its own has case ids field:<quantity>:<n>. "
     "Reconstructed fields need the optional ANYfeSolver-results runtime."
 )
 
@@ -107,6 +109,32 @@ def _arguments(operation, arguments):
 def _number(value):
     value = float(value)
     return value if isfinite(value) else None
+
+
+def _value(value):
+    """A row's value; infinity is a result, not a missing entity, and is named."""
+
+    value = float(value)
+    if value in (float("inf"), float("-inf")):
+        return {"value": None, "infinite": "+inf" if value > 0 else "-inf"}
+    return {"value": _number(value)}
+
+
+def _refuse_infinite(values, **details):
+    import numpy as np
+
+    count = int(np.isinf(values).sum())
+    if count:
+        raise Refusal("INFINITE_VALUES", f"{count} value(s) are infinite; an extreme over them is not reported; "
+                      "see them with results.read_field, or choose ids without them",
+                      details={"count": count, **details})
+
+
+def _scoped_cases(reader):
+    """Legacy fields on frames of their own: ``{case_id: quantity_id}``."""
+
+    return {case_id: d["quantity_id"] for d in reader.components() if d.get("frame_axis") == "quantity"
+            for case_id in d["case_ids"]}
 
 
 def _page(items, limit, offset):
@@ -202,7 +230,12 @@ class _Session:
         entity = table if table.ndim == 1 else table[:, 0]
         if ids is None:
             return table, None, []
-        rows = np.flatnonzero(np.isin(entity, ids))
+        if entity.dtype.kind not in "iu":
+            raise Refusal("INVALID_ARCHIVE", "the association ids are not integers")
+        # In the ids' own type: numpy would compare a mixed list as floats.
+        span = np.iinfo(entity.dtype)
+        wanted = np.array([i for i in ids if span.min <= i <= span.max], dtype=entity.dtype)
+        rows = np.flatnonzero(np.isin(entity, wanted))
         present = {int(value) for value in entity[rows]}
         return table, rows, sorted(set(ids) - present)
 
@@ -222,7 +255,7 @@ class _Session:
 
     def _summary(self, path, case_id=None, limit=50, offset=0):
         with self._reader(path) as reader:
-            cases = reader.case_summaries()
+            cases = [*reader.case_summaries(), *(reader.case_metadata(item) for item in _scoped_cases(reader))]
             if case_id is None:
                 components = reader.components()
             else:
@@ -238,17 +271,27 @@ class _Session:
                 "quantities": header | {"items": [
                     {"quantity": d["quantity_id"], "component": d["component"], "location": str(d["location"]),
                      "unit": str(d["unit"]), "basis": str(d["basis"]), "sampling": str(d["sampling"]),
-                     "availability": d["availability"]} for d in shown]},
+                     "availability": d["availability"]} | self._own_cases(d) for d in shown]},
             }
+
+    @staticmethod
+    def _own_cases(descriptor):
+        if descriptor.get("frame_axis") != "quantity":
+            return {}
+        return {"case_count": len(descriptor["case_ids"]), "case_ids": list(descriptor["case_ids"][:20])}
 
     def _cases(self, path, limit=50, offset=0):
         with self._reader(path) as reader:
-            header, shown = _page(reader.case_summaries(), limit, offset)
+            own = _scoped_cases(reader)
+            header, shown = _page([*reader.case_summaries(), *own], limit, offset)
             items = []
             for case in shown:
+                if isinstance(case, str):
+                    case = reader.case_metadata(case) | {"quantity": own[case]}
                 item = {name: case[name] for name in
-                        ("case_id", "status", "certified", "route", "input_index", "frame_index") if name in case}
-                if "frame" in case:
+                        ("case_id", "status", "certified", "route", "input_index", "frame_index", "quantity")
+                        if name in case}
+                if case.get("frame") is not None:
                     item["frame"] = _number(case["frame"])
                 items.append(item)
             return header | {"items": items}
@@ -269,10 +312,10 @@ class _Session:
                 else:
                     selected = [int(v) for v in rows[offset:offset + limit]]
                 values = reader.read_field(case_id, quantity, component, selection=selected)
+            made = [self._where(table, row) | _value(value) for row, value in zip(selected, values)]
             return self._field_header(descriptor) | {
                 "case_id": case_id, "total": total, "offset": offset, "ids_not_found": absent,
-                "rows": [self._where(table, row) | {"value": _number(value)}
-                         for row, value in zip(selected, values)],
+                "infinite_in_page": sum("infinite" in row for row in made), "rows": made,
             }
 
     def _extremes(self, path, case_id, quantity, component, ids=None):
@@ -283,6 +326,7 @@ class _Session:
             table, rows, absent = self._associations(reader, quantity, component, ids)
             values = np.asarray(reader.read_field(case_id, quantity, component, selection=rows))
             indices = np.arange(len(values)) if rows is None else rows
+            _refuse_infinite(values, case_id=case_id)
             finite = np.flatnonzero(np.isfinite(values))
             if not len(finite):
                 raise Refusal("NO_VALUES", "there is no value in the selection", details={"ids_not_found": absent})
@@ -309,6 +353,8 @@ class _Session:
             table, rows, absent = self._associations(reader, quantity, component, ids)
             if rows is not None and not len(rows):
                 raise Refusal("NO_VALUES", "none of the ids is in this field", details={"ids_not_found": absent})
+            if case_ids is None and descriptor.get("frame_axis") == "quantity":
+                case_ids = list(descriptor["case_ids"])
             envelope = reader.read_envelope(quantity, component, case_ids=case_ids, selection=rows,
                                             strict_failed=strict_failed)
             total = len(envelope.minimum)
@@ -317,9 +363,12 @@ class _Session:
             if isinstance(reader, LegacyResultsReader):
                 # NaN marks a missing entity; an envelope would silently skip or keep it.
                 for case_id in envelope.admitted_case_ids:
-                    if not np.isfinite(reader.read_field(case_id, quantity, component, selection=rows)).all():
+                    values = reader.read_field(case_id, quantity, component, selection=rows)
+                    _refuse_infinite(values, case_id=case_id)
+                    if not np.isfinite(values).all():
                         raise Refusal("MISSING_VALUES", f"case {case_id!r} has missing values; "
                                       "use results.extremes per case or choose ids that have values")
+            _refuse_infinite([envelope.minimum, envelope.maximum])
             indices = np.arange(total) if rows is None else rows
 
             def row(position):

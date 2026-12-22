@@ -98,3 +98,54 @@ def test_conforms():
     from anymcp.check import check_target
 
     assert check_target("results", "anypostfe.mcp_provider:provider") == []
+
+
+def _legacy(path, values, *, frames=(0.0, 1.0), own_frames=None, node_ids=None):
+    import h5py
+
+    values = np.asarray(values, dtype=float)
+    with h5py.File(path, "w") as handle:
+        handle.attrs.update(schema="anyfem.result", version=1, complete=True, model_hash="m", mesh_hash="n")
+        handle["frames/values"] = np.asarray(frames)
+        group = handle.create_group("fields/u")
+        group["values"] = values
+        group.attrs["location"] = "node"
+        if own_frames is not None:
+            group.attrs["frames"] = np.asarray(own_frames)
+        ids = np.arange(1, values.shape[1] + 1) if node_ids is None else np.asarray(node_ids, dtype=np.int64)
+        handle["tables/u_node_ids"] = ids
+
+
+U = {"path": "legacy.h5", "quantity": "u", "component": "scalar"}
+
+
+def test_ids_are_matched_exactly(session, tmp_path):
+    big = 2**53
+    _legacy(tmp_path / "legacy.h5", [[1, 5, 9]] * 2, node_ids=[big, big + 1, 2**63 - 1])
+    result = session.call("extremes", U | {"case_id": "0", "ids": [big + 1, 2**63]})
+    assert (result["count"], result["max"]["value"], result["ids_not_found"]) == (1, 5.0, [2**63])
+
+
+def test_infinity_is_reported_and_is_not_missing(session, tmp_path):
+    _legacy(tmp_path / "legacy.h5", [[1, np.inf, np.nan], [1, 2, -np.inf]])
+    page = session.call("read_field", U | {"case_id": "0"})
+    assert [row["value"] for row in page["rows"]] == [1.0, None, None]
+    assert page["rows"][1]["infinite"] == "+inf" and "infinite" not in page["rows"][2]
+    assert page["infinite_in_page"] == 1
+    for name, more in (("extremes", {"case_id": "0"}), ("envelope", {})):
+        with pytest.raises(Exception) as caught:
+            session.call(name, U | more)
+        assert caught.value.code == "INFINITE_VALUES"
+    assert session.call("extremes", U | {"case_id": "0", "ids": [1, 3]})["missing"] == 1
+
+
+def test_cases_of_a_field_with_its_own_frames_are_listed(session, tmp_path):
+    _legacy(tmp_path / "legacy.h5", [[1, 2], [3, 4]], own_frames=[2.0, 3.0])
+    own = ["field:u:0", "field:u:1"]
+    listed = session.call("cases", {"path": "legacy.h5"})
+    assert [item["case_id"] for item in listed["items"]] == ["0", "1", *own]
+    assert listed["items"][2]["quantity"] == "u"
+    summary = session.call("summary", {"path": "legacy.h5"})
+    assert summary["cases"] == 4 and summary["quantities"]["items"][0]["case_ids"] == own
+    envelope = session.call("envelope", U)
+    assert envelope["cases_included"] == 2 and envelope["overall_max"]["case_id"] == own[1]
