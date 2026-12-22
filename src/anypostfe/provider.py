@@ -141,6 +141,18 @@ def reduce_samples(values,method='mean',*,sample_counts=None,nan_policy='propaga
             elif method=='min':out[start:stop]=np.min(block,axis=1)
             else:out[start:stop]=np.max(block,axis=1)
             continue
+        if (method=='max_abs' and nan_policy!='raise' and width>1 and block_rows>1
+                and np.all(counts[start:stop]==width)):
+            # Padded triangles in a mixed mesh put a NaN in most blocks. Missing
+            # samples rank below every magnitude, so argmax still finds the
+            # first largest present sample exactly as the per-row policy does.
+            missing=np.isnan(block);magnitude=np.abs(block,order='C');magnitude[missing]=-1.
+            indices=np.argmax(magnitude,axis=1);del magnitude
+            reduced=np.take_along_axis(block,indices[:,None],axis=1)[:,0];del indices
+            unavailable=missing.any(axis=1) if nan_policy=='propagate' else missing.all(axis=1)
+            reduced[unavailable]=np.nan
+            out[start:stop]=reduced
+            continue
         for i in range(start,stop):
             _cancel(cancel_event)
             row=rows[i,:int(counts[i])]

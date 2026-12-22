@@ -18,13 +18,20 @@ class LegacyResultsReader(ResultsReader):
         self._frames=() if frame_ds is None else tuple(float(v) for v in frame_ds[()])
         maximum=max(1,len(self._frames))
         originals=[]
+        # Producers repeat one provenance text on every field of a request, and
+        # it grows with elements x cases. Identical text is decoded once; every
+        # public accessor still returns copies of the shared decoded value.
+        decoded={}
         try:
             for source_key, group in h["fields"].items():
                 attrs={}
                 for name,value in group.attrs.items():
                     if isinstance(value,(str,bytes)):
                         value=_text(value)
-                        if value[:1] in ("[","{"): value=json.loads(value)
+                        if value[:1] in ("[","{"):
+                            text=value
+                            if text not in decoded:decoded[text]=json.loads(text)
+                            value=decoded[text]
                     elif isinstance(value,np.generic): value=value.item()
                     attrs[name]=value
                 originals.append(dict(attrs,source_key=source_key))
@@ -258,6 +265,26 @@ class LegacyResultsReader(ResultsReader):
     def frames(self):
         with self._lock: self._ensure_open(); return _freeze(np.asarray(self._frames,dtype=np.float64))
 
+    @staticmethod
+    def _row_blocks(indices,row_bytes):
+        """Consecutive ascending rows as slices of at most one transport chunk.
+
+        One HDF5 selection per row made a long time history cost its row
+        count in library calls. Other orders keep their single-row reads.
+        """
+        limit=max(1,CHUNK_BYTES//max(1,row_bytes))
+        if isinstance(indices,range):
+            if indices.step>=1:
+                for position in range(0,len(indices),limit):
+                    part=indices[position:position+limit]
+                    yield position,slice(part[0],part[-1]+1,part.step)
+                return
+            indices=np.asarray(indices,dtype=np.int64)
+        starts=np.flatnonzero(np.diff(indices,prepend=indices[:1]-2)!=1)
+        for start,stop in zip(starts.tolist(),[*starts[1:].tolist(),len(indices)]):
+            for position in range(start,stop,limit):
+                first=int(indices[position]);yield position,slice(first,first+min(limit,stop-position))
+
     @_io_boundary
     @_cancellable
     def read_history(self,key,selection=None,*,rows=None,cancel_event=None):
@@ -284,8 +311,8 @@ class LegacyResultsReader(ResultsReader):
             results=[]
             for dataset in datasets:
                 value=np.empty((len(indices),)+dataset.shape[1:],dtype=dataset.dtype)
-                for position,index in enumerate(indices):
-                    self._check_cancel();value[position]=dataset[int(index)]
+                for position,rows in self._row_blocks(indices,row_bytes):
+                    self._check_cancel();value[position:position+len(range(*rows.indices(len(dataset))))]=dataset[rows]
                 self._reads+=len(indices)
                 self._check_cancel()
                 results.append(np.frombuffer(value.tobytes(order='C'),dtype=value.dtype).reshape(value.shape))
