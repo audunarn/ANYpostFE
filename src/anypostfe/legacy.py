@@ -1,10 +1,15 @@
 """Read-only ANYfem v1 sidecars, with explicit frame and sample semantics."""
+import hashlib
 import json
+import marshal
 from copy import deepcopy
 from math import prod
 import numpy as np
 from .archive import CHUNK_BYTES, ResultsReader, _text, _freeze, _io_boundary, _cancellable
 from .errors import ValidationError, UnavailableFieldError, UnknownCaseError, FailedCaseError
+
+_RUN_WINDOW=8192  # rows examined at a time for consecutive reads
+
 
 class LegacyResultsReader(ResultsReader):
     def _load_metadata(self):
@@ -18,13 +23,22 @@ class LegacyResultsReader(ResultsReader):
         self._frames=() if frame_ds is None else tuple(float(v) for v in frame_ds[()])
         maximum=max(1,len(self._frames))
         originals=[]
+        # Producers repeat one provenance text on every field of a request, and
+        # it grows with elements x cases. Identical text is decoded once; public
+        # accessors give every field a copy of its own (``_detached``).
+        decoded={};repeated=set()
         try:
             for source_key, group in h["fields"].items():
                 attrs={}
                 for name,value in group.attrs.items():
                     if isinstance(value,(str,bytes)):
                         value=_text(value)
-                        if value[:1] in ("[","{"): value=json.loads(value)
+                        if value[:1] in ("[","{"):
+                            # By digest: the texts themselves are not kept.
+                            text=(name,len(value),hashlib.sha256(value.encode('utf-8','surrogatepass')).digest())
+                            if text in decoded:repeated.add(text)
+                            else:decoded[text]=json.loads(value)
+                            value=decoded[text]
                     elif isinstance(value,np.generic): value=value.item()
                     attrs[name]=value
                 originals.append(dict(attrs,source_key=source_key))
@@ -105,6 +119,11 @@ class LegacyResultsReader(ResultsReader):
             provenance={}
             for name,ds in h.get("metadata",{}).items():
                 provenance[name.removesuffix("_json")]=json.loads(_text(ds[()]))
+            self._decoded={}
+            for text in repeated:
+                # Nested beyond what marshal accepts: the copy below handles it.
+                try:self._decoded[id(decoded[text])]=marshal.dumps(decoded[text])
+                except ValueError:pass
             self._meta=dict(schema="anyfem.result",version=1,runtime=None,
                             model_identity=self.model_identity,mesh_identity=self.mesh_identity,
                             cases=cases,descriptors=list(self._descriptors.values()),patterns=[],
@@ -128,15 +147,33 @@ class LegacyResultsReader(ResultsReader):
         return index,case
     # Raw sidecar labels are source metadata, not native JSON. Keep copies
     # local to this compatibility reader; native archive cloning stays strict.
+    def _detached(self,descriptors,memos):
+        """Copies of field descriptors that share nothing between two fields.
+
+        Decoded JSON is plain data: loading its marshalled form costs a
+        fraction of a deep copy of the same large provenance.
+        """
+        copies=[]
+        for descriptor in descriptors:
+            memo=memos.setdefault(descriptor['source_key'],{})
+            for value in descriptor.values():
+                if id(value) in self._decoded and id(value) not in memo:
+                    memo[id(value)]=marshal.loads(self._decoded[id(value)])
+            copies.append(deepcopy(descriptor,memo))
+        return copies
+    def _metadata_copy(self):
+        memos={};fields=('descriptors','original_descriptors')
+        rest=deepcopy({name:value for name,value in self._meta.items() if name not in fields})
+        return {name:self._detached(value,memos) if name in fields else rest[name] for name,value in self._meta.items()}
     def cases(self):
         with self._lock:
             self._ensure_open();return deepcopy(tuple(self._meta['cases']))
     def components(self,quantity_id=None):
         with self._lock:
-            self._ensure_open();return deepcopy(tuple(d for d in self._meta['descriptors'] if quantity_id is None or d['quantity_id']==quantity_id))
+            self._ensure_open();return tuple(self._detached((d for d in self._meta['descriptors'] if quantity_id is None or d['quantity_id']==quantity_id),{}))
     def metadata(self):
         with self._lock:
-            self._ensure_open();return deepcopy(self._meta)
+            self._ensure_open();return self._metadata_copy()
     def case_metadata(self,case_id):
         with self._lock:
             self._ensure_open()
@@ -151,7 +188,7 @@ class LegacyResultsReader(ResultsReader):
             self._ensure_open();return deepcopy(tuple({name:case[name] for name in names if name in case} for case in self._meta['cases']))
     def metadata_summary(self):
         with self._lock:
-            self._ensure_open();result=deepcopy(self._meta);result['cases_complete']=True;return result
+            self._ensure_open();result=self._metadata_copy();result['cases_complete']=True;return result
     def _admit(self, case_index, key, seen=None, *, runtime_required=True):
         self._check_cancel()
         if case_index not in self._legacy_frame_maps[key]:
@@ -258,6 +295,31 @@ class LegacyResultsReader(ResultsReader):
     def frames(self):
         with self._lock: self._ensure_open(); return _freeze(np.asarray(self._frames,dtype=np.float64))
 
+    @staticmethod
+    def _row_blocks(indices,row_bytes):
+        """Consecutive ascending rows as slices of at most one transport chunk.
+
+        One HDF5 selection per row made a long time history cost its row
+        count in library calls. Other orders keep their single-row reads.
+        """
+        limit=max(1,CHUNK_BYTES//max(1,row_bytes))
+        if isinstance(indices,range) and indices.step>=1:
+            for position in range(0,len(indices),limit):
+                part=indices[position:position+limit]
+                yield position,slice(part[0],part[-1]+1,part.step if len(part)>1 else 1)
+            return
+        if isinstance(indices,range):
+            for position,index in enumerate(indices):yield position,slice(index,index+1)
+            return
+        # Find runs in short windows: the scratch does not grow with the request.
+        for offset in range(0,len(indices),_RUN_WINDOW):
+            window=np.asarray(indices[offset:offset+_RUN_WINDOW],dtype=np.int64)
+            starts=np.flatnonzero(np.diff(window,prepend=window[:1]-2)!=1)
+            for i,start in enumerate(starts):
+                start=int(start);stop=int(starts[i+1]) if i+1<len(starts) else len(window)
+                for position in range(start,stop,limit):
+                    first=int(window[position]);yield offset+position,slice(first,first+min(limit,stop-position))
+
     @_io_boundary
     @_cancellable
     def read_history(self,key,selection=None,*,rows=None,cancel_event=None):
@@ -284,8 +346,10 @@ class LegacyResultsReader(ResultsReader):
             results=[]
             for dataset in datasets:
                 value=np.empty((len(indices),)+dataset.shape[1:],dtype=dataset.dtype)
-                for position,index in enumerate(indices):
-                    self._check_cancel();value[position]=dataset[int(index)]
+                for position,rows in self._row_blocks(indices,row_bytes):
+                    self._check_cancel()
+                    if rows.stop-rows.start==1:value[position]=dataset[rows.start]  # cheaper than a slice of one
+                    else:value[position:position+len(range(*rows.indices(len(dataset))))]=dataset[rows]
                 self._reads+=len(indices)
                 self._check_cancel()
                 results.append(np.frombuffer(value.tobytes(order='C'),dtype=value.dtype).reshape(value.shape))
