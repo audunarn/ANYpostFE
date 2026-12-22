@@ -1,5 +1,6 @@
 """Read-only ANYfem v1 sidecars, with explicit frame and sample semantics."""
 import json
+import marshal
 from copy import deepcopy
 from math import prod
 import numpy as np
@@ -22,10 +23,8 @@ class LegacyResultsReader(ResultsReader):
         maximum=max(1,len(self._frames))
         originals=[]
         # Producers repeat one provenance text on every field of a request, and
-        # it grows with elements x cases. Identical text is decoded once; every
-        # public accessor still returns a copy of its own. Within one returned
-        # result equal metadata may be one object, as it always was between the
-        # components of a field.
+        # it grows with elements x cases. Identical text is decoded once; public
+        # accessors give every field a copy of its own (``_detached``).
         decoded={}
         try:
             for source_key, group in h["fields"].items():
@@ -117,6 +116,7 @@ class LegacyResultsReader(ResultsReader):
             provenance={}
             for name,ds in h.get("metadata",{}).items():
                 provenance[name.removesuffix("_json")]=json.loads(_text(ds[()]))
+            self._decoded={id(value):marshal.dumps(value) for value in decoded.values()}
             self._meta=dict(schema="anyfem.result",version=1,runtime=None,
                             model_identity=self.model_identity,mesh_identity=self.mesh_identity,
                             cases=cases,descriptors=list(self._descriptors.values()),patterns=[],
@@ -140,15 +140,33 @@ class LegacyResultsReader(ResultsReader):
         return index,case
     # Raw sidecar labels are source metadata, not native JSON. Keep copies
     # local to this compatibility reader; native archive cloning stays strict.
+    def _detached(self,descriptors,memos):
+        """Copies of field descriptors that share nothing between two fields.
+
+        Decoded JSON is plain data: loading its marshalled form costs a
+        fraction of a deep copy of the same large provenance.
+        """
+        copies=[]
+        for descriptor in descriptors:
+            memo=memos.setdefault(descriptor['source_key'],{})
+            for value in descriptor.values():
+                if id(value) in self._decoded and id(value) not in memo:
+                    memo[id(value)]=marshal.loads(self._decoded[id(value)])
+            copies.append(deepcopy(descriptor,memo))
+        return copies
+    def _metadata_copy(self):
+        memos={};fields=('descriptors','original_descriptors')
+        rest=deepcopy({name:value for name,value in self._meta.items() if name not in fields})
+        return {name:self._detached(value,memos) if name in fields else rest[name] for name,value in self._meta.items()}
     def cases(self):
         with self._lock:
             self._ensure_open();return deepcopy(tuple(self._meta['cases']))
     def components(self,quantity_id=None):
         with self._lock:
-            self._ensure_open();return deepcopy(tuple(d for d in self._meta['descriptors'] if quantity_id is None or d['quantity_id']==quantity_id))
+            self._ensure_open();return tuple(self._detached((d for d in self._meta['descriptors'] if quantity_id is None or d['quantity_id']==quantity_id),{}))
     def metadata(self):
         with self._lock:
-            self._ensure_open();return deepcopy(self._meta)
+            self._ensure_open();return self._metadata_copy()
     def case_metadata(self,case_id):
         with self._lock:
             self._ensure_open()
@@ -163,7 +181,7 @@ class LegacyResultsReader(ResultsReader):
             self._ensure_open();return deepcopy(tuple({name:case[name] for name in names if name in case} for case in self._meta['cases']))
     def metadata_summary(self):
         with self._lock:
-            self._ensure_open();result=deepcopy(self._meta);result['cases_complete']=True;return result
+            self._ensure_open();result=self._metadata_copy();result['cases_complete']=True;return result
     def _admit(self, case_index, key, seen=None, *, runtime_required=True):
         self._check_cancel()
         if case_index not in self._legacy_frame_maps[key]:

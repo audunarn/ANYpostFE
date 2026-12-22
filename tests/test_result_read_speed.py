@@ -57,6 +57,13 @@ def test_repeated_metadata_text_is_decoded_once_and_never_shared(tmp_path, monke
         first = record('second')
         first['provenance']['rows'].append(4)
         first['provenance']['marker'] = 'changed'
+        records = {d['quantity_id']: d for d in reader.components()}
+        records['second']['provenance']['rows'].append(4)
+        assert records['third']['provenance']['rows'] == [1, 2, 3]
+        for summary in (reader.metadata(), reader.metadata_summary()):
+            fields = {d['key']: d for d in summary['original_descriptors']}
+            fields['second']['provenance']['rows'].append(4)
+            assert fields['third']['provenance']['rows'] == [1, 2, 3]
         for name in ('stress', 'second', 'third'):
             again = record(name)['provenance']
             assert again == {'marker': 'repeated-provenance', 'rows': [1, 2, 3]}
@@ -134,3 +141,19 @@ def test_scratch_for_finding_runs_does_not_grow_with_the_selection():
         assert tracemalloc.get_traced_memory()[1] < 1_000_000
     finally:
         tracemalloc.stop()
+
+
+@pytest.mark.parametrize('extra', [0, 10_000_000])
+def test_max_abs_with_missing_samples_stays_within_the_admitted_work(extra):
+    import tracemalloc
+    values = np.random.default_rng(2).normal(size=(256, 256))
+    values[:, 3] = np.nan
+    admitted = 1_061_120 + extra
+    expected = np.concatenate([reduce_samples(row[None], 'max_abs', nan_policy='omit') for row in values])
+    tracemalloc.start()
+    try:
+        actual = reduce_samples(values, 'max_abs', nan_policy='omit', working_bytes=admitted)
+        assert values.nbytes + tracemalloc.get_traced_memory()[1] <= admitted
+    finally:
+        tracemalloc.stop()
+    assert actual.tobytes() == expected.tobytes()
