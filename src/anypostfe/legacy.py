@@ -337,7 +337,9 @@ class LegacyResultsReader(ResultsReader):
             for dataset in datasets:
                 value=np.empty((len(indices),)+dataset.shape[1:],dtype=dataset.dtype)
                 for position,rows in self._row_blocks(indices,row_bytes):
-                    self._check_cancel();value[position:position+len(range(*rows.indices(len(dataset))))]=dataset[rows]
+                    self._check_cancel()
+                    if rows.stop-rows.start==1:value[position]=dataset[rows.start]  # cheaper than a slice of one
+                    else:value[position:position+len(range(*rows.indices(len(dataset))))]=dataset[rows]
                 self._reads+=len(indices)
                 self._check_cancel()
                 results.append(np.frombuffer(value.tobytes(order='C'),dtype=value.dtype).reshape(value.shape))

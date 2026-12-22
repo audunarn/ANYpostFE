@@ -108,6 +108,14 @@ def test_long_history_is_not_read_row_by_row(tmp_path, monkeypatch, selection, m
     assert len(calls) <= most
 
 
+def test_single_rows_are_read_by_index(tmp_path, monkeypatch):
+    path = history_file(tmp_path / 'reverse.h5', np.arange(50.))
+    calls = count_reads(monkeypatch)
+    with open_results(path) as reader:
+        reader.read_history('response', slice(None, None, -1))
+    assert calls == list(range(49, -1, -1))
+
+
 def test_history_blocks_stay_within_a_chunk_and_check_cancellation(tmp_path, monkeypatch):
     path = history_file(tmp_path / 'chunks.h5', np.arange(1000.))
     monkeypatch.setattr(legacy, 'CHUNK_BYTES', 800)
