@@ -208,3 +208,24 @@ def test_descending_rows_need_no_window():
         assert tracemalloc.get_traced_memory()[1] < 20_000
     finally:
         tracemalloc.stop()
+
+
+def test_deeply_nested_metadata_still_opens(tmp_path):
+    path = tmp_path / 'nested.h5'
+    legacy_fixture(path)
+    with h5py.File(path, 'a') as handle:
+        handle.copy('fields/stress', handle['fields'], name='again')
+        for name in ('stress', 'again'):
+            handle[f'fields/{name}'].attrs['provenance'] = '{"rows": ' + '[' * 200 + ']' * 200 + '}'
+    original = legacy.marshal.dumps
+
+    def shallow(value):
+        if isinstance(value, dict) and 'rows' in value:
+            raise ValueError('object too deeply nested to marshal')
+        return original(value)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(legacy.marshal, 'dumps', shallow)
+        with open_results(path) as reader:
+            first, second = (next(d for d in reader.components() if d['quantity_id'] == n) for n in ('stress', 'again'))
+            assert first['provenance'] == second['provenance'] and first['provenance'] is not second['provenance']

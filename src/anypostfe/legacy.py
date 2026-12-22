@@ -119,7 +119,11 @@ class LegacyResultsReader(ResultsReader):
             provenance={}
             for name,ds in h.get("metadata",{}).items():
                 provenance[name.removesuffix("_json")]=json.loads(_text(ds[()]))
-            self._decoded={id(decoded[text]):marshal.dumps(decoded[text]) for text in repeated}
+            self._decoded={}
+            for text in repeated:
+                # Nested beyond what marshal accepts: the copy below handles it.
+                try:self._decoded[id(decoded[text])]=marshal.dumps(decoded[text])
+                except ValueError:pass
             self._meta=dict(schema="anyfem.result",version=1,runtime=None,
                             model_identity=self.model_identity,mesh_identity=self.mesh_identity,
                             cases=cases,descriptors=list(self._descriptors.values()),patterns=[],
