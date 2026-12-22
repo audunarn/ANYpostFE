@@ -65,7 +65,7 @@ def test_repeated_metadata_text_is_decoded_once_and_never_shared(tmp_path, monke
 @pytest.mark.parametrize('shape', [(300,), (300, 3)])
 @pytest.mark.parametrize('selection', [
     None, slice(None), slice(10, 250), slice(3, 290, 7), slice(None, None, -1), slice(280, 5, -3),
-    slice(5, 5), [17], [0, 1, 2, 3, 200, 201, 5, 5, 6, 299], [9, 8, 7], [],
+    slice(5, 5), slice(0, None, 2**128), [17], [0, 1, 2, 3, 200, 201, 5, 5, 6, 299], [9, 8, 7], [],
 ])
 def test_history_selection_matches_numpy_bit_for_bit(tmp_path, monkeypatch, shape, selection):
     values = np.random.default_rng(3).normal(size=shape)
@@ -121,3 +121,16 @@ def test_max_abs_of_blocks_with_missing_samples_matches_each_row(policy):
     assert np.array_equal(np.isnan(together), np.isnan(rows))
     present = ~np.isnan(rows)
     assert together[present].tobytes() == rows[present].tobytes()
+
+
+def test_scratch_for_finding_runs_does_not_grow_with_the_selection():
+    import tracemalloc
+    indices = np.zeros(400_000, dtype=np.int64)
+    blocks = legacy.LegacyResultsReader._row_blocks(indices, 1)
+    tracemalloc.start()
+    try:
+        assert next(blocks) == (0, slice(0, 1))
+        assert sum(1 for _ in zip(range(20_000), blocks)) == 20_000
+        assert tracemalloc.get_traced_memory()[1] < 1_000_000
+    finally:
+        tracemalloc.stop()

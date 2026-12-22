@@ -6,6 +6,9 @@ import numpy as np
 from .archive import CHUNK_BYTES, ResultsReader, _text, _freeze, _io_boundary, _cancellable
 from .errors import ValidationError, UnavailableFieldError, UnknownCaseError, FailedCaseError
 
+_RUN_WINDOW=8192  # rows examined at a time for consecutive reads
+
+
 class LegacyResultsReader(ResultsReader):
     def _load_metadata(self):
         h=self._handle
@@ -20,7 +23,9 @@ class LegacyResultsReader(ResultsReader):
         originals=[]
         # Producers repeat one provenance text on every field of a request, and
         # it grows with elements x cases. Identical text is decoded once; every
-        # public accessor still returns copies of the shared decoded value.
+        # public accessor still returns a copy of its own. Within one returned
+        # result equal metadata may be one object, as it always was between the
+        # components of a field.
         decoded={}
         try:
             for source_key, group in h["fields"].items():
@@ -273,17 +278,19 @@ class LegacyResultsReader(ResultsReader):
         count in library calls. Other orders keep their single-row reads.
         """
         limit=max(1,CHUNK_BYTES//max(1,row_bytes))
-        if isinstance(indices,range):
-            if indices.step>=1:
-                for position in range(0,len(indices),limit):
-                    part=indices[position:position+limit]
-                    yield position,slice(part[0],part[-1]+1,part.step)
-                return
-            indices=np.asarray(indices,dtype=np.int64)
-        starts=np.flatnonzero(np.diff(indices,prepend=indices[:1]-2)!=1)
-        for start,stop in zip(starts.tolist(),[*starts[1:].tolist(),len(indices)]):
-            for position in range(start,stop,limit):
-                first=int(indices[position]);yield position,slice(first,first+min(limit,stop-position))
+        if isinstance(indices,range) and indices.step>=1:
+            for position in range(0,len(indices),limit):
+                part=indices[position:position+limit]
+                yield position,slice(part[0],part[-1]+1,part.step if len(part)>1 else 1)
+            return
+        # Find runs in short windows: the scratch does not grow with the request.
+        for offset in range(0,len(indices),_RUN_WINDOW):
+            window=np.asarray(indices[offset:offset+_RUN_WINDOW],dtype=np.int64)
+            starts=np.flatnonzero(np.diff(window,prepend=window[:1]-2)!=1)
+            for i,start in enumerate(starts):
+                start=int(start);stop=int(starts[i+1]) if i+1<len(starts) else len(window)
+                for position in range(start,stop,limit):
+                    first=int(window[position]);yield offset+position,slice(first,first+min(limit,stop-position))
 
     @_io_boundary
     @_cancellable
