@@ -64,7 +64,8 @@ _GUIDE = (
     "quantity. 'row' is the native sample row; an element may have several rows (samples). Failed cases are "
     "refused or listed, never read. A value of null is a missing-entity marker of an anyfem.result file, "
     "unless the row has 'infinite'; extremes and envelopes over infinite values are refused. A legacy field "
-    "on frames of its own has case ids field:<quantity>:<n>. "
+    "on frames of its own has case ids field:<quantity>:<n>; one stored on only some frames of the file "
+    "lists its case_ids in results.summary, and the default envelope uses them. "
     "Reconstructed fields need the optional ANYfeSolver-results runtime."
 )
 
@@ -135,6 +136,17 @@ def _scoped_cases(reader):
 
     return {case_id: d["quantity_id"] for d in reader.components() if d.get("frame_axis") == "quantity"
             for case_id in d["case_ids"]}
+
+
+def _own_case_ids(descriptor, roots):
+    """The case ids of a legacy field that does not cover exactly the root frames, else None."""
+
+    if "frame_axis" not in descriptor:
+        return None
+    if descriptor["frame_axis"] == "quantity":
+        return list(descriptor["case_ids"])
+    ids = descriptor["case_ids"]
+    return sorted(ids, key=int) if len(ids) < roots else None
 
 
 def _page(items, limit, offset):
@@ -261,6 +273,7 @@ class _Session:
             else:
                 components = reader.case_components(case_id)
             header, shown = _page(components, limit, offset)
+            roots = len(reader.case_summaries())
             return {
                 "model_identity": reader.model_identity,
                 "mesh_identity": reader.mesh_identity,
@@ -271,14 +284,13 @@ class _Session:
                 "quantities": header | {"items": [
                     {"quantity": d["quantity_id"], "component": d["component"], "location": str(d["location"]),
                      "unit": str(d["unit"]), "basis": str(d["basis"]), "sampling": str(d["sampling"]),
-                     "availability": d["availability"]} | self._own_cases(d) for d in shown]},
+                     "availability": d["availability"]} | self._own_cases(d, roots) for d in shown]},
             }
 
     @staticmethod
-    def _own_cases(descriptor):
-        if descriptor.get("frame_axis") != "quantity":
-            return {}
-        return {"case_count": len(descriptor["case_ids"]), "case_ids": list(descriptor["case_ids"][:20])}
+    def _own_cases(descriptor, roots):
+        ids = _own_case_ids(descriptor, roots)
+        return {} if ids is None else {"case_count": len(ids), "case_ids": ids[:20]}
 
     def _cases(self, path, limit=50, offset=0):
         with self._reader(path) as reader:
@@ -353,8 +365,8 @@ class _Session:
             table, rows, absent = self._associations(reader, quantity, component, ids)
             if rows is not None and not len(rows):
                 raise Refusal("NO_VALUES", "none of the ids is in this field", details={"ids_not_found": absent})
-            if case_ids is None and descriptor.get("frame_axis") == "quantity":
-                case_ids = list(descriptor["case_ids"])
+            if case_ids is None:
+                case_ids = _own_case_ids(descriptor, len(reader.case_summaries()))
             envelope = reader.read_envelope(quantity, component, case_ids=case_ids, selection=rows,
                                             strict_failed=strict_failed)
             total = len(envelope.minimum)

@@ -149,3 +149,30 @@ def test_cases_of_a_field_with_its_own_frames_are_listed(session, tmp_path):
     assert summary["cases"] == 4 and summary["quantities"]["items"][0]["case_ids"] == own
     envelope = session.call("envelope", U)
     assert envelope["cases_included"] == 2 and envelope["overall_max"]["case_id"] == own[1]
+
+
+def test_a_field_on_some_of_the_root_frames_lists_its_cases(session, tmp_path):
+    _legacy(tmp_path / "legacy.h5", [[1, 5], [7, 3]], frames=(0.0, 1.0, 2.0), own_frames=[0.0, 2.0])
+    item = session.call("summary", {"path": "legacy.h5"})["quantities"]["items"][0]
+    assert item["case_ids"] == ["0", "2"] and item["case_count"] == 2
+    envelope = session.call("envelope", U)
+    assert envelope["cases_included"] == 2
+    assert (envelope["overall_max"]["value"], envelope["overall_max"]["case_id"]) == (7.0, "2")
+    with pytest.raises(Exception) as caught:
+        session.call("envelope", U | {"case_ids": ["0", "1"]})
+    assert caught.value.code == "UNAVAILABLE_FIELD"
+
+
+def test_a_case_of_another_fields_frames_is_unavailable(session, tmp_path):
+    import h5py
+
+    _legacy(tmp_path / "legacy.h5", [[1, 2], [3, 4]], frames=(0.0,), own_frames=[2.0, 3.0])
+    with h5py.File(tmp_path / "legacy.h5", "a") as handle:
+        group = handle.create_group("fields/v")
+        group["values"] = np.ones((1, 2))
+        group.attrs["location"] = "node"
+        group.attrs["frames"] = np.asarray([5.0])
+        handle["tables/v_node_ids"] = np.arange(1, 3)
+    with pytest.raises(Exception) as caught:
+        session.call("envelope", U | {"quantity": "v", "case_ids": ["field:v:0", "field:u:1"]})
+    assert caught.value.code == "UNAVAILABLE_FIELD"
