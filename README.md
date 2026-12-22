@@ -301,3 +301,14 @@ Descriptor IDs must be an integer vector even when an explicit spatial count is 
 Legacy ANYfem sidecar metadata copies retain raw NaN frame/ordinal labels and independent array/container copies. Identical full root/quantity axes pair NaNs by original row order; independent or ambiguous subset axes retain quantity-scoped identities. Public discovery needs no field-value loads. This compatibility rule does not permit nonfinite JSON in native ANYpostFE archives.
 
 Association-pool storage may hard-link equal tables. Derived admission compares complete persisted dependency mappings before any field reconstruction, independently of requested selection. A corruption test for one dependency must first detach that link; mutating a shared table changes every linked mapping and does not create a differing dependency.
+
+## Use from an LLM (MCP)
+
+The package registers the `results` domain for the `anymcp` host (entry point
+group `anymcp.providers`). It offers `summary`, `cases`, `read_field`,
+`extremes` and `envelope` on result archives below the host's `--root` folders.
+
+Limits: read-only; rows are paged (at most 500) and a whole field is never
+returned; archives with external or soft HDF5 links are refused; geometry,
+histories and legacy tables are not exposed; reconstructed fields need the
+optional `ANYfeSolver-results` runtime. Each call opens and closes the archive.
