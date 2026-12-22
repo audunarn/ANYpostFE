@@ -176,3 +176,11 @@ def test_max_abs_with_missing_samples_stays_within_the_admitted_work(extra):
     finally:
         tracemalloc.stop()
     assert actual.tobytes() == expected.tobytes()
+
+
+def test_max_abs_does_not_expose_masked_samples():
+    values = np.ma.array([[7., 8.], [np.nan, 1.]], mask=[[True, True], [False, False]])
+    with np.testing.suppress_warnings() as quiet:
+        quiet.filter(UserWarning)
+        assert np.isnan(reduce_samples(values, 'max_abs')).all()
+        np.testing.assert_array_equal(reduce_samples(values, 'max_abs', nan_policy='omit'), [np.nan, 1.])
