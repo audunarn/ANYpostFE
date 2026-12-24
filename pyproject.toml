@@ -19,7 +19,7 @@ Repository = "https://github.com/audunarn/ANYpostFE"
 results = ["ANYfeSolver-results>=2.2.0,<3"]
 test = ["pytest>=7"]
 
-[project.entry-points."anymcp.providers"]
+[project.entry-points."anyxmcp.providers"]
 results = "anypostfe.mcp_provider:provider"
 
 [tool.setuptools.packages.find]
