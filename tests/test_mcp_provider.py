@@ -94,8 +94,8 @@ def test_external_link_is_refused_for_legacy_files(session, tmp_path):
 
 
 def test_conforms():
-    pytest.importorskip("anymcp")
-    from anymcp.check import check_target
+    pytest.importorskip("anyxmcp")
+    from anyxmcp.check import check_target
 
     assert check_target("results", "anypostfe.mcp_provider:provider") == []
 

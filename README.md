@@ -304,8 +304,8 @@ Association-pool storage may hard-link equal tables. Derived admission compares 
 
 ## Use from an LLM (MCP)
 
-The package registers the `results` domain for the `anymcp` host (entry point
-group `anymcp.providers`). It offers `summary`, `cases`, `read_field`,
+The package registers the `results` domain for the `anyxmcp` host (entry point
+group `anyxmcp.providers`). It offers `summary`, `cases`, `read_field`,
 `extremes` and `envelope` on result archives below the host's `--root` folders.
 
 Limits: read-only; rows are paged (at most 500) and a whole field is never
